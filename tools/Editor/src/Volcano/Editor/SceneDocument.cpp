@@ -21,11 +21,11 @@ Utils::Result<> SceneDocument::setContents(const QByteArray &contents) {
     return Utils::ResultOk;
 }
 
-bool SceneDocument::isModified() const {
+bool SceneDocument::isModified() const noexcept {
     return false;
 }
 
-bool SceneDocument::isSaveAsAllowed() const {
+bool SceneDocument::isSaveAsAllowed() const noexcept {
     return true;
 }
 

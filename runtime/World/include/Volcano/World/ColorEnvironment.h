@@ -20,7 +20,7 @@ signals:
     void colorChanged(const QColor& color);
 
 private:
-    QColor color_ { Qt::black };
+    QColor color_;
 };
 
 VOLCANO_WORLD_END

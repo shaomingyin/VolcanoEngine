@@ -7,7 +7,9 @@
 VOLCANO_WORLD_BEGIN
 
 CapsuleCollisionShape::CapsuleCollisionShape(QObject* parent)
-    : CollisionShape(parent) {
+    : CollisionShape(parent)
+    , radius_(0.5f)
+    , cylinderHeight_(1.0f) {
 }
 
 float CapsuleCollisionShape::radius() const noexcept {

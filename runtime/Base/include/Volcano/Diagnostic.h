@@ -1,0 +1,16 @@
+#ifndef VOLCANO_DIAGNOSTIC_H
+#define VOLCANO_DIAGNOSTIC_H
+
+#include <QLoggingCategory>
+
+#include <Volcano/Common.h>
+
+VOLCANO_BEGIN
+
+Q_DECLARE_LOGGING_CATEGORY(assetLog)
+Q_DECLARE_LOGGING_CATEGORY(physicsLog)
+Q_DECLARE_LOGGING_CATEGORY(graphicsLog)
+
+VOLCANO_END
+
+#endif // VOLCANO_DIAGNOSTIC_H

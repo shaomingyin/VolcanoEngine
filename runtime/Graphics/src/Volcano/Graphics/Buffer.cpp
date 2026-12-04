@@ -4,7 +4,7 @@
 
 VOLCANO_GRAPHICS_BEGIN
 
-bool Buffer::isSequential() const {
+bool Buffer::isSequential() const noexcept {
     return false;
 }
 

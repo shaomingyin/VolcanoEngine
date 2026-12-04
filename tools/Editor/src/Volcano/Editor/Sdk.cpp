@@ -12,15 +12,15 @@ Sdk::Sdk(const QDir& dirpath, QObject* parent)
     qDebug() << s;
 }
 
-Utils::Id Sdk::id() const {
+Utils::Id Sdk::id() const noexcept {
     return id_;
 }
 
-const QDir& Sdk::path() const {
+const QDir& Sdk::path() const noexcept {
     return dirpath_;
 }
 
-const QVersionNumber& Sdk::version() const {
+const QVersionNumber& Sdk::version() const noexcept {
     return version_;
 }
 

@@ -20,7 +20,7 @@ public:
     using Functions = QOpenGLFunctions_4_5_Core;
 
 public:
-    OpenGLFunctions();
+    OpenGLFunctions() noexcept;
 
 public:
     Functions* operator()(QOpenGLContext* context = nullptr) {
@@ -45,7 +45,7 @@ private:
 
 extern thread_local OpenGLFunctions gl;
 
-inline GLenum glBufferBinding(GLenum type) {
+inline GLenum glBufferBinding(GLenum type) noexcept {
     GLenum pn;
 
     switch (type) {

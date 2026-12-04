@@ -18,7 +18,8 @@
 VOLCANO_WORLD_BEGIN
 
 Scene::Scene(QObject* parent)
-    : QObject(parent) {
+    : QObject(parent)
+    , gravity_(0.0f, -9.81f, 0.0f) {
 }
 
 Scene::~Scene() {
@@ -81,6 +82,16 @@ const EntityList& Scene::entities() const noexcept {
     return entities_;
 }
 
+void Scene::visitComponents(const std::function<void(const Entity&, QObject&)>& handler) const {
+    for (auto* entity: entities_) {
+        for (auto* component: entity->components()) {
+            if (component) {
+                handler(*entity, *component);
+            }
+        }
+    }
+}
+
 void Scene::appendEntity(Entity* p) {
     entities_.append(p);
     handleEntityAdded(p);
@@ -97,7 +108,7 @@ void Scene::clearEntities() {
     entities_.clear();
 }
 
-qsizetype Scene::entityCount() {
+qsizetype Scene::entityCount() noexcept {
     return entities_.count();
 }
 

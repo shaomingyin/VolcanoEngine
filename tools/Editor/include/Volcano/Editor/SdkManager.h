@@ -24,7 +24,7 @@ public:
 public:
     const Sdk* sdk(Utils::Id id) const;
     const Sdk* firstFitKit(const ProjectExplorer::Kit& kit) const;
-    const Sdk* current() const;
+    const Sdk* current() const noexcept;
     void setCurrent(const Sdk* sdk);
     void reset();
 

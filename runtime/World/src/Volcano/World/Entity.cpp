@@ -7,15 +7,12 @@
 VOLCANO_WORLD_BEGIN
 
 Entity::Entity(QObject* parent)
-    : QObject(parent) {
+    : QObject(parent)
+    , enabled_(true) {
 }
 
 Entity::~Entity() {
     clearComponents();
-}
-
-Transform* Entity::transform() noexcept {
-    return &transform_;
 }
 
 bool Entity::isEnabled() const noexcept {
@@ -27,6 +24,18 @@ void Entity::setEnabled(bool v) noexcept {
         enabled_ = v;
         emit enabledChanged(v);
     }
+}
+
+Transform& Entity::transform() noexcept {
+    return transform_;
+}
+
+const Transform& Entity::transform() const noexcept {
+    return transform_;
+}
+
+Transform* Entity::qmlTransform() noexcept {
+    return &transform();
 }
 
 const QObjectList& Entity::components() const noexcept {
@@ -61,7 +70,7 @@ void Entity::clearComponents() {
     }
 }
 
-qsizetype Entity::componentCount() {
+qsizetype Entity::componentCount() noexcept {
     return components_.count();
 }
 

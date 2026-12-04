@@ -20,11 +20,11 @@ public:
     Context(QObject* parent = nullptr);
 
 public:
-    SdkManager& sdkManager() {
+    SdkManager& sdkManager() noexcept {
         return sdk_manager_;
     }
 
-    QQmlEngine& qmlEngine() {
+    QQmlEngine& qmlEngine() noexcept {
         return qml_engine_;
     }
 

@@ -7,7 +7,7 @@ add_library(Physics STATIC
 find_package(Qt6 REQUIRED COMPONENTS Gui)
 target_include_directories(Physics PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 find_package(Jolt REQUIRED)
-target_link_libraries(Physics PUBLIC Base World Qt6::Gui Jolt::Jolt)
+target_link_libraries(Physics PUBLIC Base Qt6::Gui Jolt::Jolt)
 volcano_setup_target(Physics)
 set_target_properties(Physics PROPERTIES OUTPUT_NAME VolcanoPhysics)
 

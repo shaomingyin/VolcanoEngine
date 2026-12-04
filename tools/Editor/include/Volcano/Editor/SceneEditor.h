@@ -27,8 +27,8 @@ public:
     SceneEditor(Context& context);
 
 public:
-    Core::IDocument *document() const override;
-    QWidget *toolBar() override;
+    Core::IDocument *document() const noexcept override;
+    QWidget *toolBar() noexcept override;
 
 private:
     Context& context_;

@@ -14,7 +14,7 @@ Pipeline::Pipeline(QOpenGLContext* gl_context) {
 Pipeline::~Pipeline() {
 }
 
-void Pipeline::reset() {
+void Pipeline::reset() noexcept {
 }
 
 void Pipeline::apply() {

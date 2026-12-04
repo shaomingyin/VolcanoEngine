@@ -3,37 +3,27 @@
 #ifndef VOLCANO_GRAPHICS_DRAWABLE_H
 #define VOLCANO_GRAPHICS_DRAWABLE_H
 
-#include <QObject>
-
 #include <Volcano/Graphics/Common.h>
-#include <Volcano/Graphics/Context.h>
+#include <Volcano/Graphics/Object.h>
 
 VOLCANO_GRAPHICS_BEGIN
 
-class Drawable: public QObject {
+class Drawable: public Object {
     Q_OBJECT
 
 public:
     Drawable(Context& context, QObject* parent = nullptr);
 
 public:
-    Context& context() {
-        return context_;
-    }
-
-    const Context& context() const {
-        return context_;
-    }
-
-    bool isEnabled() const {
+    bool isEnabled() const noexcept {
         return (flags_ & FlagEnabled);
     }
 
-    bool isVisible() const {
+    bool isVisible() const noexcept {
         return (flags_ & FlagVisible);
     }
 
-    float detailLevel() const {
+    float detailLevel() const noexcept {
         return detail_level_;
     }
 
@@ -49,11 +39,11 @@ public:
         }
     }
 
-    virtual void enable();
-    virtual void disable();
-    virtual void show();
-    virtual void hide();
-    virtual void setDetailLevel(float level);
+    virtual void enable() noexcept;
+    virtual void disable() noexcept;
+    virtual void show() noexcept;
+    virtual void hide() noexcept;
+    virtual void setDetailLevel(float level) noexcept;
 
 protected:
     virtual void tick();
@@ -65,7 +55,6 @@ private:
         FlagVisible = 0x2
     };
 
-    Context& context_;
     int flags_;
     float detail_level_;
 };

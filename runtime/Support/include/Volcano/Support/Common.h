@@ -1,0 +1,9 @@
+#ifndef VOLCANO_SUPPORT_COMMON_H
+#define VOLCANO_SUPPORT_COMMON_H
+
+#include <Volcano/Common.h>
+
+#define VOLCANO_SUPPORT_BEGIN VOLCANO_BEGIN namespace Support {
+#define VOLCANO_SUPPORT_END } VOLCANO_END
+
+#endif // VOLCANO_SUPPORT_COMMON_H

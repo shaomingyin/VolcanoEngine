@@ -5,30 +5,29 @@
 VOLCANO_GRAPHICS_BEGIN
 
 Drawable::Drawable(Context& context, QObject* parent)
-    : QObject(parent)
-    , context_(context)
+    : Object(context, parent)
     , flags_(FlagEnabled | FlagVisible)
     , detail_level_(1.0f) {
 }
 
-void Drawable::enable() {
+void Drawable::enable() noexcept {
     flags_ |= FlagEnabled;
 }
 
-void Drawable::disable() {
+void Drawable::disable() noexcept {
     flags_ &= ~FlagEnabled;
 }
 
 
-void Drawable::show() {
+void Drawable::show() noexcept {
     flags_ |= FlagVisible;
 }
 
-void Drawable::hide() {
+void Drawable::hide() noexcept {
     flags_ &= ~FlagVisible;
 }
 
-void Drawable::setDetailLevel(float level) {
+void Drawable::setDetailLevel(float level) noexcept {
     detail_level_ = level;
 }
 

@@ -4,6 +4,8 @@ add_library(Base STATIC
     src/buddy2/buddy2.c
     include/Volcano/Config.h.in
     include/Volcano/Common.h
+    include/Volcano/Diagnostic.h
+    src/Volcano/Diagnostic.cpp
     include/Volcano/Config.h.in
     src/Volcano/Common.cpp
 )

@@ -25,7 +25,7 @@ signals:
     void validChanged(bool valid);
 
 private:
-    float radius_ = 0.5f;
+    float radius_;
 };
 
 VOLCANO_WORLD_END

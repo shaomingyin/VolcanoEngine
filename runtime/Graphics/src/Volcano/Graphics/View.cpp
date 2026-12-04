@@ -4,10 +4,10 @@
 
 VOLCANO_GRAPHICS_BEGIN
 
-View::View(int w, int h) {
+View::View(int, int) noexcept {
 }
 
-View::View(const QRectF& viewport, const QMatrix4x4& viewMatrix, const QMatrix4x4& projectionMatrix)
+View::View(const QRectF& viewport, const QMatrix4x4& viewMatrix, const QMatrix4x4& projectionMatrix) noexcept
     : viewport_(viewport)
     , view_matrix_(viewMatrix)
     , projection_matrix_(projectionMatrix) {
@@ -16,7 +16,7 @@ View::View(const QRectF& viewport, const QMatrix4x4& viewMatrix, const QMatrix4x
 View::~View() {
 }
 
-void View::reset() {
+void View::reset() noexcept {
 }
 
 VOLCANO_GRAPHICS_END

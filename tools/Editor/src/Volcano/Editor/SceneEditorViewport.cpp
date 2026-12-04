@@ -1,12 +1,14 @@
 //
 //
 #include <Volcano/Editor/SceneEditorViewport.h>
+#include <Volcano/Support/SceneView.h>
 #include <Volcano/World/Camera.h>
 
 VOLCANO_EDITOR_BEGIN
 
 SceneEditorViewport::SceneEditorViewport(QWidget* parent)
-    : QOpenGLWidget(parent) {
+    : QOpenGLWidget(parent)
+    , scene_(nullptr) {
     setWindowTitle("World");
 }
 
@@ -20,7 +22,6 @@ SceneEditorViewport::~SceneEditorViewport() {
 void SceneEditorViewport::releaseRenderer() {
     if (renderer_) {
         makeCurrent();
-        renderer_->releaseRenderResources();
         renderer_.reset();
         doneCurrent();
     }
@@ -56,15 +57,14 @@ void SceneEditorViewport::paintGL() {
         return;
     }
     if (!renderer_) {
-        renderer_ = std::make_unique<Graphics::Renderer>(*scene_);
+        renderer_ = std::make_unique<Graphics::Renderer>();
     }
     if (!camera_) {
         return;
     }
 
     const auto scale = devicePixelRatioF();
-    renderer_->update(*camera_, QRect(0, 0, qRound(width() * scale), qRound(height() * scale)));
-    renderer_->render();
+    renderer_->render(Support::buildView(*scene_, *camera_, QRect(0, 0, qRound(width() * scale), qRound(height() * scale))));
 }
 
 VOLCANO_EDITOR_END

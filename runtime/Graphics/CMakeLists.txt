@@ -7,7 +7,9 @@ add_library(Graphics STATIC
     include/Volcano/Graphics/Context.h
     include/Volcano/Graphics/Drawable.h
     include/Volcano/Graphics/Model.h
+    include/Volcano/Graphics/Object.h
     include/Volcano/Graphics/Renderer.h
+    include/Volcano/Graphics/RenderTargets.h
     include/Volcano/Graphics/Pipeline.h
     include/Volcano/Graphics/View.h
     include/Volcano/Graphics/VirtualTexture.h
@@ -18,7 +20,18 @@ add_library(Graphics STATIC
     src/Volcano/Graphics/Common.cpp
     src/Volcano/Graphics/Context.cpp
     src/Volcano/Graphics/Drawable.cpp
+    src/Volcano/Graphics/EnvironmentPass.cpp
+    include/Volcano/Graphics/EnvironmentPass.h
     src/Volcano/Graphics/Model.cpp
+    src/Volcano/Graphics/Object.cpp
+    src/Volcano/Graphics/ModelResource.cpp
+    include/Volcano/Graphics/ModelResource.h
+    src/Volcano/Graphics/ForwardPass.cpp
+    include/Volcano/Graphics/ForwardPass.h
+    src/Volcano/Graphics/DeferredPass.cpp
+    include/Volcano/Graphics/DeferredPass.h
+    src/Volcano/Graphics/DrawItem.h
+    src/Volcano/Graphics/ShaderSources.h
     src/Volcano/Graphics/Renderer.cpp
     src/Volcano/Graphics/Pipeline.cpp
     src/Volcano/Graphics/View.cpp
@@ -37,7 +50,9 @@ target_include_directories(Graphics PUBLIC
     ${CMAKE_CURRENT_BINARY_DIR}/include
 )
 
-target_link_libraries(Graphics PUBLIC Base PRIVATE World)
+find_package(Ktx CONFIG REQUIRED)
+find_package(assimp CONFIG REQUIRED)
+target_link_libraries(Graphics PUBLIC Base PRIVATE Asset KTX::ktx assimp::assimp)
 
 volcano_link_qt(Graphics OpenGL)
 volcano_setup_target(Graphics)
@@ -46,7 +61,7 @@ if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Quick)
     find_package(GTest CONFIG REQUIRED)
     add_executable(GraphicsTests tests/RendererTest.cpp)
-    target_link_libraries(GraphicsTests PRIVATE Graphics World Qt6::Quick GTest::gtest_main)
+    target_link_libraries(GraphicsTests PRIVATE Graphics World Support Qt6::Quick GTest::gtest_main KTX::ktx)
     include(GoogleTest)
     gtest_discover_tests(GraphicsTests)
 endif()

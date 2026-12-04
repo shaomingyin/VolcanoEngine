@@ -31,8 +31,8 @@ signals:
     void validChanged(bool valid);
 
 private:
-    QVector3D size_ { 1.0f, 1.0f, 1.0f };
-    float convexRadius_ = 0.05f;
+    QVector3D size_;
+    float convexRadius_;
 };
 
 VOLCANO_WORLD_END

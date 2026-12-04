@@ -20,7 +20,7 @@ public:
     virtual ~Buffer() = default;
 
 public:
-    bool isSequential() const override;
+    bool isSequential() const noexcept override;
     virtual bool bind() = 0;
     virtual void *map(MapMode mode = ReadWrite) = 0;
     virtual void *mapRange(int offset, int count, MapMode mode = ReadWrite) = 0;

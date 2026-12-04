@@ -13,19 +13,19 @@ Model::Model(Context& context, QObject* parent)
     , vertex_current_(nullptr) {
 }
 
-void Model::enable() {
+void Model::enable() noexcept {
     if (vertex_current_ == nullptr) {
         Q_ASSERT(vertex_current_ == nullptr);
     }
     Drawable::enable();
 }
 
-void Model::disable() {
+void Model::disable() noexcept {
     vertex_current_ = nullptr;
     Drawable::disable();
 }
 
-void Model::setDetailLevel(float level) {
+void Model::setDetailLevel(float level) noexcept {
 
 }
 

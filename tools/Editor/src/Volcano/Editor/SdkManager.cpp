@@ -28,7 +28,7 @@ const Sdk* SdkManager::firstFitKit(const ProjectExplorer::Kit& kit) const {
     return nullptr;
 }
 
-const Sdk* SdkManager::current() const {
+const Sdk* SdkManager::current() const noexcept {
     return current_;
 }
 

@@ -65,10 +65,10 @@ private:
     QMatrix4x4 view_matrix_;
     QMatrix4x4 projection_matrix_;
     QRectF rect_;
-    float fov_ = 45.0f;
-    float aspect_ratio_ = 1.0f;
-    float near_plane_ = 0.1f;
-    float far_plane_ = 1000.0f;
+    float fov_;
+    float aspect_ratio_;
+    float near_plane_;
+    float far_plane_;
     QPointer<QQmlComponent> overlay_;
 };
 

@@ -69,13 +69,13 @@ signals:
 
 private:
     QPointer<CollisionShape> shape_;
-    MotionType motionType_ = MotionType::Dynamic;
-    MotionQuality motionQuality_ = MotionQuality::Discrete;
-    uint objectLayer_ = 1;
-    bool sensor_ = false;
-    float friction_ = 0.2f;
-    float restitution_ = 0.0f;
-    float gravityFactor_ = 1.0f;
+    MotionType motionType_;
+    MotionQuality motionQuality_;
+    uint objectLayer_;
+    bool sensor_;
+    float friction_;
+    float restitution_;
+    float gravityFactor_;
 };
 
 VOLCANO_WORLD_END

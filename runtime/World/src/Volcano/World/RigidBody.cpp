@@ -5,7 +5,14 @@
 VOLCANO_WORLD_BEGIN
 
 RigidBody::RigidBody(QObject* parent)
-    : QObject(parent) {
+    : QObject(parent)
+    , motionType_(MotionType::Dynamic)
+    , motionQuality_(MotionQuality::Discrete)
+    , objectLayer_(1)
+    , sensor_(false)
+    , friction_(0.2f)
+    , restitution_(0.0f)
+    , gravityFactor_(1.0f) {
 }
 
 CollisionShape* RigidBody::shape() const noexcept {

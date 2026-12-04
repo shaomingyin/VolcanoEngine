@@ -3,6 +3,8 @@
 #ifndef VOLCANO_WORLD_SCENE_H
 #define VOLCANO_WORLD_SCENE_H
 
+#include <functional>
+
 #include <QList>
 #include <QQmlListProperty>
 #include <QObject>
@@ -35,10 +37,12 @@ public:
     Environment* environment() const noexcept;
     void setEnvironment(Environment* environment);
     const EntityList& entities() const noexcept;
+    // Visits non-null components in scene order. Keep membership stable during the visit.
+    void visitComponents(const std::function<void(const Entity&, QObject&)>& handler) const;
     void appendEntity(Entity* p);
     Entity* entityAt(qsizetype i);
     void clearEntities();
-    qsizetype entityCount();
+    qsizetype entityCount() noexcept;
     void removeLastEntity();
     void replaceEntity(qsizetype i, Entity* p);
     QQmlListProperty<Entity> qmlEntities();
@@ -59,7 +63,7 @@ private:
     void handleComponentRemoved(Entity* entity, QObject* component);
 
 private:
-    QVector3D gravity_ { 0.0f, -9.81f, 0.0f };
+    QVector3D gravity_;
     QPointer<Environment> environment_;
     EntityList entities_;
 };

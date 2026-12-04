@@ -3,86 +3,65 @@
 #ifndef VOLCANO_GRAPHICS_RENDERER_H
 #define VOLCANO_GRAPHICS_RENDERER_H
 
+#include <cstdint>
+#include <map>
 #include <memory>
-#include <mutex>
-#include <optional>
-#include <vector>
 
-#include <QPointer>
-#include <QRect>
+#include <QOpenGLShaderProgram>
+#include <QOpenGLVertexArrayObject>
 #include <QUrl>
 
 #include <Volcano/Graphics/Common.h>
 #include <Volcano/Graphics/Context.h>
 #include <Volcano/Graphics/View.h>
 #include <Volcano/Graphics/BufferAllocator.h>
-
-VOLCANO_BEGIN
-namespace World {
-class Camera;
-class Entity;
-class Model;
-class Scene;
-}
-VOLCANO_END
+#include <Volcano/Graphics/EnvironmentPass.h>
+#include <Volcano/Graphics/ForwardPass.h>
+#include <Volcano/Graphics/DeferredPass.h>
+#include <Volcano/Graphics/ModelResource.h>
+#include <Volcano/Graphics/RenderTargets.h>
 
 VOLCANO_GRAPHICS_BEGIN
-
-class Model;
 
 class Renderer: public Context {
     Q_OBJECT
 
 public:
-    explicit Renderer(World::Scene& scene, QObject* parent = nullptr);
+    explicit Renderer(QObject* parent = nullptr);
     ~Renderer() override;
 
 public:
-    // Update on the scene thread. Render and release resources on the GL context's thread.
-    void update(const World::Camera& camera, const QRect& viewport);
-    void render();
-    // Release here before destroying the renderer on a different thread.
-    void releaseRenderResources();
+    enum class ShadingMode { Forward, Deferred };
+
+public:
+    void render(View view, ShadingMode mode = ShadingMode::Deferred);
+    void clearModelCache();
+    QOpenGLContext& glContext() override;
     Buffer* allocStaticVertexBuffer(GLsizei size) override;
     Buffer* allocStaticIndexBuffer(GLsizei size) override;
 
 private:
-    struct ModelInstance {
-        QPointer<World::Entity> entity;
-        QPointer<World::Model> component;
+    struct CachedModel {
+        std::unique_ptr<ModelResource> resource;
+        std::uint64_t lastUsedFrame;
     };
 
-    struct FrameModel {
-        QUrl source;
-        QMatrix4x4 worldMatrix;
-    };
+    void renderModels(View& view, ShadingMode mode);
 
-    struct Frame {
-        View view;
-        std::vector<FrameModel> models;
-    };
-
-    struct RenderState {
-        explicit RenderState(QOpenGLContext& context);
-
-        QOpenGLContext& context;
-        QThread* thread;
-        BufferAllocator vertexAllocator;
-        BufferAllocator indexAllocator;
-        std::vector<std::unique_ptr<Model>> models;
-    };
-
-    void attachModel(World::Entity* entity, QObject* component);
-    void detachModel(World::Entity* entity, QObject* component);
-    void clearModelBinding(ModelInstance& instance);
-    void clearModelBindings();
-    RenderState& renderState();
-
-    World::Scene& scene_;
-    std::vector<ModelInstance> models_;
-    std::mutex frameMutex_;
-    std::shared_ptr<const Frame> frame_;
-    std::optional<RenderState> renderState_;
+private:
+    QOpenGLContext* renderContext_;
+    QThread* renderThread_;
+    BufferAllocator vertexAllocator_;
+    BufferAllocator indexAllocator_;
+    EnvironmentPass environmentPass_;
+    ForwardPass forwardPass_;
+    DeferredPass deferredPass_;
+    QOpenGLShaderProgram composite_;
+    QOpenGLVertexArrayObject fullscreen_;
+    std::map<QUrl, CachedModel> modelResources_;
+    std::unique_ptr<RenderTargets> targets_;
+    std::uint64_t frameIndex_;
+    bool shadersReady_;
 };
 
 VOLCANO_GRAPHICS_END

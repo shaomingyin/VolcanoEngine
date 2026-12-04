@@ -25,7 +25,7 @@ bool BufferImpl::open(QIODeviceBase::OpenMode mode) {
     return owner_.bind();
 }
 
-qint64 BufferImpl::size() const {
+qint64 BufferImpl::size() const noexcept {
     return size_;
 }
 
@@ -71,11 +71,11 @@ void BufferImpl::unmap() {
     owner_.unmap();
 }
 
-qint64 BufferImpl::readData(char* data, qint64 max_size) {
+qint64 BufferImpl::readData(char* data, qint64 max_size) noexcept {
     return 0;
 }
 
-qint64 BufferImpl::writeData(const char* data, qint64 max_size) {
+qint64 BufferImpl::writeData(const char* data, qint64 max_size) noexcept {
     return 0;
 }
 

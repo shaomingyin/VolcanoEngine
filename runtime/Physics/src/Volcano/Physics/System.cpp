@@ -1,21 +1,21 @@
 //
 //
-#include <chrono>
 #include <cmath>
 #include <stdexcept>
 #include <string>
-#include <vector>
+#include <utility>
 
-#include <QDebug>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QPointer>
-#include <QScopeGuard>
 #include <QThread>
-#include <QVariant>
+
 #include <Jolt/Jolt.h>
 #include <Jolt/Core/Factory.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
+#include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
@@ -23,30 +23,16 @@
 #include <Jolt/RegisterTypes.h>
 
 #include <Volcano/Physics/System.h>
-#include <Volcano/World/BoxCollisionShape.h>
-#include <Volcano/World/CapsuleCollisionShape.h>
-#include <Volcano/World/RigidBody.h>
-#include <Volcano/World/Scene.h>
-#include <Volcano/World/SphereCollisionShape.h>
 
 VOLCANO_PHYSICS_BEGIN
 
 namespace {
 
-constexpr char bodyBindingKey[] = "volcano.physics.bodyBinding";
-
-struct BodyBinding {
-    QPointer<System> system;
-    std::uint64_t generation = 0;
-    JPH::BodyID id;
-    QMetaObject::Connection onDestroyed;
-};
-
-static_assert(static_cast<JPH::EMotionType>(World::RigidBody::MotionType::Static) == JPH::EMotionType::Static);
-static_assert(static_cast<JPH::EMotionType>(World::RigidBody::MotionType::Kinematic) == JPH::EMotionType::Kinematic);
-static_assert(static_cast<JPH::EMotionType>(World::RigidBody::MotionType::Dynamic) == JPH::EMotionType::Dynamic);
-static_assert(static_cast<JPH::EMotionQuality>(World::RigidBody::MotionQuality::Discrete) == JPH::EMotionQuality::Discrete);
-static_assert(static_cast<JPH::EMotionQuality>(World::RigidBody::MotionQuality::LinearCast) == JPH::EMotionQuality::LinearCast);
+static_assert(static_cast<JPH::EMotionType>(System::MotionType::Static) == JPH::EMotionType::Static);
+static_assert(static_cast<JPH::EMotionType>(System::MotionType::Kinematic) == JPH::EMotionType::Kinematic);
+static_assert(static_cast<JPH::EMotionType>(System::MotionType::Dynamic) == JPH::EMotionType::Dynamic);
+static_assert(static_cast<JPH::EMotionQuality>(System::MotionQuality::Discrete) == JPH::EMotionQuality::Discrete);
+static_assert(static_cast<JPH::EMotionQuality>(System::MotionQuality::LinearCast) == JPH::EMotionQuality::LinearCast);
 
 namespace ObjectLayers {
 constexpr JPH::ObjectLayer Static = 0;
@@ -60,28 +46,41 @@ constexpr JPH::BroadPhaseLayer Moving(1);
 constexpr JPH::uint NumLayers = 2;
 }
 
-JPH::Vec3 toJoltVector(const QVector3D& vector) {
+JPH::Vec3 toJoltVector(const QVector3D& vector) noexcept {
     return JPH::Vec3(vector.x(), vector.y(), vector.z());
 }
 
-JPH::ShapeRefC createShape(const World::CollisionShape& shape) {
-    if (!shape.isValid()) {
-        throw std::invalid_argument("Invalid collision shape configuration");
-    }
+bool isFinite(const QVector3D& vector) noexcept {
+    return std::isfinite(vector.x()) && std::isfinite(vector.y()) && std::isfinite(vector.z());
+}
 
+JPH::ShapeRefC createShape(const System::ShapeDesc& desc) {
     JPH::ShapeSettings::ShapeResult result;
-    if (const auto* box = qobject_cast<const World::BoxCollisionShape*>(&shape)) {
-        result = JPH::BoxShapeSettings(toJoltVector(box->size() * 0.5f), box->convexRadius()).Create();
-    } else if (const auto* sphere = qobject_cast<const World::SphereCollisionShape*>(&shape)) {
-        result = JPH::SphereShapeSettings(sphere->radius()).Create();
-    } else if (const auto* capsule = qobject_cast<const World::CapsuleCollisionShape*>(&shape)) {
-        result = JPH::CapsuleShapeSettings(capsule->cylinderHeight() * 0.5f, capsule->radius()).Create();
-    } else {
-        throw std::invalid_argument("Collision shape is not supported by Physics");
+    switch (desc.type) {
+    case System::ShapeType::Box:
+        if (!isFinite(desc.halfExtents) || desc.halfExtents.x() <= 0.0f || desc.halfExtents.y() <= 0.0f
+            || desc.halfExtents.z() <= 0.0f || !std::isfinite(desc.convexRadius) || desc.convexRadius < 0.0f) {
+            throw std::invalid_argument("Invalid box collision shape configuration");
+        }
+        result = JPH::BoxShapeSettings(toJoltVector(desc.halfExtents), desc.convexRadius).Create();
+        break;
+    case System::ShapeType::Sphere:
+        if (!std::isfinite(desc.radius) || desc.radius <= 0.0f) {
+            throw std::invalid_argument("Invalid sphere collision shape configuration");
+        }
+        result = JPH::SphereShapeSettings(desc.radius).Create();
+        break;
+    case System::ShapeType::Capsule:
+        if (!std::isfinite(desc.halfHeight) || desc.halfHeight <= 0.0f
+            || !std::isfinite(desc.radius) || desc.radius <= 0.0f) {
+            throw std::invalid_argument("Invalid capsule collision shape configuration");
+        }
+        result = JPH::CapsuleShapeSettings(desc.halfHeight, desc.radius).Create();
+        break;
     }
 
     if (!result.IsValid()) {
-        throw std::runtime_error(result.HasError()? result.GetError().c_str(): "Jolt did not create a collision shape");
+        throw std::runtime_error(result.HasError() ? result.GetError().c_str() : "Jolt did not create a collision shape");
     }
     return result.Get();
 }
@@ -90,7 +89,25 @@ QMutex joltMutex;
 qsizetype joltInstanceCount = 0;
 bool ownsJoltFactory = false;
 
-void acquireJolt() {
+} // namespace
+
+void System::ContactListener::OnContactAdded(const JPH::Body& first, const JPH::Body& second,
+                                              const JPH::ContactManifold&, JPH::ContactSettings&) {
+    const std::lock_guard lock(mutex_);
+    events_.push_back({first.GetID(), second.GetID(), true});
+}
+
+void System::ContactListener::OnContactRemoved(const JPH::SubShapeIDPair& pair) {
+    const std::lock_guard lock(mutex_);
+    events_.push_back({pair.GetBody1ID(), pair.GetBody2ID(), false});
+}
+
+std::vector<System::ContactEvent> System::ContactListener::take() {
+    const std::lock_guard lock(mutex_);
+    return std::exchange(events_, {});
+}
+
+System::JoltRegistration::JoltRegistration() {
     QMutexLocker locker(&joltMutex);
     if (joltInstanceCount++ != 0) {
         return;
@@ -104,7 +121,7 @@ void acquireJolt() {
     JPH::RegisterTypes();
 }
 
-void releaseJolt() {
+System::JoltRegistration::~JoltRegistration() {
     QMutexLocker locker(&joltMutex);
     Q_ASSERT(joltInstanceCount > 0);
     if (--joltInstanceCount != 0) {
@@ -119,275 +136,206 @@ void releaseJolt() {
     }
 }
 
-}
-
-JPH::uint System::BroadPhaseLayerInterface::GetNumBroadPhaseLayers() const {
+JPH::uint System::BroadPhaseLayerInterface::GetNumBroadPhaseLayers() const noexcept {
     return BroadPhaseLayers::NumLayers;
 }
 
-JPH::BroadPhaseLayer System::BroadPhaseLayerInterface::GetBroadPhaseLayer(JPH::ObjectLayer layer) const {
+JPH::BroadPhaseLayer System::BroadPhaseLayerInterface::GetBroadPhaseLayer(JPH::ObjectLayer layer) const noexcept {
     Q_ASSERT(layer < ObjectLayers::NumLayers);
-    return layer == ObjectLayers::Static? BroadPhaseLayers::Static: BroadPhaseLayers::Moving;
+    return layer == ObjectLayers::Static ? BroadPhaseLayers::Static : BroadPhaseLayers::Moving;
 }
 
 #if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
-const char* System::BroadPhaseLayerInterface::GetBroadPhaseLayerName(JPH::BroadPhaseLayer layer) const {
-    return layer == BroadPhaseLayers::Static? "STATIC": "MOVING";
+const char* System::BroadPhaseLayerInterface::GetBroadPhaseLayerName(JPH::BroadPhaseLayer layer) const noexcept {
+    return layer == BroadPhaseLayers::Static ? "STATIC" : "MOVING";
 }
 #endif
 
-bool System::ObjectLayerPairFilter::ShouldCollide(JPH::ObjectLayer first, JPH::ObjectLayer second) const {
+bool System::ObjectLayerPairFilter::ShouldCollide(JPH::ObjectLayer first, JPH::ObjectLayer second) const noexcept {
     return first == ObjectLayers::Moving || second == ObjectLayers::Moving;
 }
 
 bool System::ObjectVsBroadPhaseLayerFilter::ShouldCollide(JPH::ObjectLayer objectLayer,
-                                                         JPH::BroadPhaseLayer broadPhaseLayer) const {
+                                                         JPH::BroadPhaseLayer broadPhaseLayer) const noexcept {
     if (objectLayer == ObjectLayers::Static) {
         return broadPhaseLayer == BroadPhaseLayers::Moving;
     }
     return true;
 }
 
-System::Backend::Backend()
-    : tempAllocator(10 * 1024 * 1024)
-    , jobSystem(JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers) {
-    physicsSystem.Init(10240, 0, 65536, 10240, broadPhaseLayerInterface, objectVsBroadPhaseLayerFilter, objectLayerPairFilter);
-}
-
-System::System(World::Scene& scene, QObject* parent)
+System::System(QObject* parent)
     : QObject(parent)
-    , scene_(scene) {
-    Q_ASSERT(scene_.thread() == thread());
-    connect(&scene_, &World::Scene::componentAdded, this, &System::attachSceneBody);
-    connect(&scene_, &World::Scene::componentRemoved, this, &System::detachSceneBody);
-    connect(&scene_, &World::Scene::gravityChanged, this, [this](const QVector3D& gravity) {
-        if (backend_) {
-            backend_->physicsSystem.SetGravity(toJoltVector(gravity));
-        }
-    });
+    , tempAllocator_(10 * 1024 * 1024)
+    , jobSystem_(JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers) {
+    physicsSystem_.Init(10240, 0, 65536, 10240,
+                        broadPhaseLayerInterface_, objectVsBroadPhaseLayerFilter_, objectLayerPairFilter_);
+    physicsSystem_.SetContactListener(&contactListener_);
 }
 
-System::~System() {
-    disconnect(&scene_, nullptr, this, nullptr);
-    disable();
-}
+System::~System() = default;
 
-void System::enable() {
-    if (backend_) {
-        return;
-    }
-
-    acquireJolt();
-    try {
-        backend_.emplace();
-        backend_->physicsSystem.SetGravity(toJoltVector(scene_.gravity()));
-    } catch (...) {
-        backend_.reset();
-        releaseJolt();
-        throw;
-    }
-    ++generation_;
-    visitSceneComponents(&System::attachSceneBody);
-    emit enabledChanged(true);
-}
-
-void System::disable() {
-    if (!backend_) {
-        return;
-    }
-
-    visitSceneComponents(&System::detachSceneBody);
-    backend_.reset();
-    releaseJolt();
-    emit enabledChanged(false);
-}
-
-bool System::isEnabled() const noexcept {
-    return backend_.has_value();
-}
-
-void System::setEnabled(bool enabled) {
-    if (enabled) {
-        enable();
-    } else {
-        disable();
+void System::setGravity(const QVector3D& gravity) {
+    if (isFinite(gravity)) {
+        physicsSystem_.SetGravity(toJoltVector(gravity));
     }
 }
 
-void System::visitSceneComponents(void (System::*handler)(World::Entity*, QObject*)) {
-    if (!backend_) {
-        return;
-    }
-    for (auto* entity: scene_.entities()) {
-        for (auto* component: entity->components()) {
-            (this->*handler)(entity, component);
-        }
-    }
-}
-
-void System::attachSceneBody(World::Entity* entity, QObject* component) {
-    auto* body = qobject_cast<World::RigidBody*>(component);
-    if (!backend_ || !body) {
-        return;
-    }
-
-    try {
-        const auto binding = body->property(bodyBindingKey).value<BodyBinding>();
-        if (binding.system != this || binding.generation != generation_) {
-            const auto* transform = entity->transform();
-            createSceneBody(*body, transform->translation(), transform->rotation());
-        }
-    } catch (const std::exception& error) {
-        qWarning() << "Could not attach a scene rigid body:" << error.what();
-    }
-}
-
-void System::detachSceneBody(World::Entity*, QObject* component) {
-    auto* body = qobject_cast<World::RigidBody*>(component);
-    if (!backend_ || !body) {
-        return;
-    }
-    const auto binding = body->property(bodyBindingKey).value<BodyBinding>();
-    if (binding.system == this && binding.generation == generation_) {
-        disconnect(binding.onDestroyed);
-        destroyNativeBody(binding.id);
-        body->setProperty(bodyBindingKey, QVariant{});
-    }
-}
-
-void System::createSceneBody(World::RigidBody& body, const QVector3D& position, const QQuaternion& rotation) {
-    auto& bodies = backend_->physicsSystem.GetBodyInterface();
-
-    const auto previous = body.property(bodyBindingKey).value<BodyBinding>();
-    if (previous.system && previous.system->isEnabled() && previous.generation == previous.system->generation_) {
-        throw std::invalid_argument("RigidBody already belongs to a physics system");
-    }
-
-    const auto* shape = body.shape();
-    if (!shape) {
-        throw std::invalid_argument("RigidBody requires a collision shape");
-    }
-    if (body.objectLayer() >= ObjectLayers::NumLayers) {
+System::BodyId System::createBody(const BodyDesc& desc) {
+    Q_ASSERT(thread() == QThread::currentThread());
+    if (desc.objectLayer >= ObjectLayers::NumLayers) {
         throw std::invalid_argument("RigidBody object layer is not supported by Physics");
     }
-    const float rotationLength = rotation.lengthSquared();
-    if (!std::isfinite(position.x()) || !std::isfinite(position.y()) || !std::isfinite(position.z())
-        || !std::isfinite(rotationLength) || qFuzzyIsNull(rotationLength)) {
+    const float rotationLength = desc.rotation.lengthSquared();
+    if (!isFinite(desc.position) || !std::isfinite(rotationLength) || qFuzzyIsNull(rotationLength)) {
         throw std::invalid_argument("Invalid rigid body pose");
     }
 
-    const auto nativeShape = createShape(*shape);
-    const auto normalized = rotation.normalized();
+    const auto nativeShape = createShape(desc.shape);
+    const auto normalized = desc.rotation.normalized();
     JPH::BodyCreationSettings settings(
         nativeShape.GetPtr(),
-        JPH::RVec3(position.x(), position.y(), position.z()),
+        JPH::RVec3(desc.position.x(), desc.position.y(), desc.position.z()),
         JPH::Quat(normalized.x(), normalized.y(), normalized.z(), normalized.scalar()),
-        static_cast<JPH::EMotionType>(body.motionType()),
-        static_cast<JPH::ObjectLayer>(body.objectLayer()));
-    settings.mMotionQuality = static_cast<JPH::EMotionQuality>(body.motionQuality());
-    settings.mIsSensor = body.isSensor();
-    settings.mFriction = body.friction();
-    settings.mRestitution = body.restitution();
-    settings.mGravityFactor = body.gravityFactor();
+        static_cast<JPH::EMotionType>(desc.motionType),
+        static_cast<JPH::ObjectLayer>(desc.objectLayer));
+    settings.mMotionQuality = static_cast<JPH::EMotionQuality>(desc.motionQuality);
+    settings.mIsSensor = desc.isSensor;
+    settings.mFriction = desc.friction;
+    settings.mRestitution = desc.restitution;
+    settings.mGravityFactor = desc.gravityFactor;
+
+    auto& bodies = physicsSystem_.GetBodyInterface();
     const auto id = bodies.CreateAndAddBody(settings, JPH::EActivation::Activate);
     if (id.IsInvalid()) {
         throw std::runtime_error("Jolt could not allocate a rigid body");
     }
-    disconnect(previous.onDestroyed);
-    QMetaObject::Connection onDestroyed;
-    auto rollback = qScopeGuard([this, id, &onDestroyed] {
-        disconnect(onDestroyed);
-        destroyNativeBody(id);
-    });
-    onDestroyed = connect(&body, &QObject::destroyed, this, [this, id, generation = generation_] {
-        if (backend_ && generation == generation_) {
-            destroyNativeBody(id);
-        }
-    });
-    body.setProperty(bodyBindingKey, QVariant::fromValue(BodyBinding{this, generation_, id, onDestroyed}));
-    rollback.dismiss();
+    return id.GetIndexAndSequenceNumber();
 }
 
-void System::destroyNativeBody(JPH::BodyID id) {
-    auto& bodies = backend_->physicsSystem.GetBodyInterface();
-    if (bodies.IsAdded(id)) {
-        bodies.RemoveBody(id);
-    }
-    bodies.DestroyBody(id);
-}
-
-void System::update(World::Clock::duration deltaTime, int collisionSteps) {
-    Q_ASSERT(scene_.thread() == QThread::currentThread());
-    if (!backend_) {
+void System::destroyBody(BodyId id) {
+    if (id == invalidBodyId) {
         return;
     }
-    if (deltaTime < World::Clock::duration::zero() || collisionSteps < 1) {
+    const JPH::BodyID nativeId(id);
+    auto& bodies = physicsSystem_.GetBodyInterface();
+    if (bodies.IsAdded(nativeId)) {
+        bodies.RemoveBody(nativeId);
+    }
+    bodies.DestroyBody(nativeId);
+}
+
+bool System::bodyTransform(BodyId id, QVector3D& position, QQuaternion& rotation) const {
+    if (id == invalidBodyId) {
+        return false;
+    }
+    const JPH::BodyID nativeId(id);
+    const auto& bodies = physicsSystem_.GetBodyInterface();
+    if (!bodies.IsAdded(nativeId)) {
+        return false;
+    }
+    JPH::RVec3 joltPos;
+    JPH::Quat joltRot;
+    bodies.GetPositionAndRotation(nativeId, joltPos, joltRot);
+    position = QVector3D(static_cast<float>(joltPos.GetX()), static_cast<float>(joltPos.GetY()),
+                         static_cast<float>(joltPos.GetZ()));
+    rotation = QQuaternion(joltRot.GetW(), joltRot.GetX(), joltRot.GetY(), joltRot.GetZ());
+    return true;
+}
+
+bool System::isDynamicBody(BodyId id) const {
+    if (id == invalidBodyId) {
+        return false;
+    }
+    const JPH::BodyID nativeId(id);
+    const auto& bodies = physicsSystem_.GetBodyInterface();
+    return bodies.IsAdded(nativeId) && bodies.GetMotionType(nativeId) == JPH::EMotionType::Dynamic;
+}
+
+bool System::setLinearVelocity(BodyId id, const QVector3D& velocity) {
+    Q_ASSERT(thread() == QThread::currentThread());
+    if (id == invalidBodyId || !isFinite(velocity)) {
+        return false;
+    }
+    const JPH::BodyID nativeId(id);
+    auto& bodies = physicsSystem_.GetBodyInterface();
+    if (!bodies.IsAdded(nativeId) || bodies.GetMotionType(nativeId) == JPH::EMotionType::Static) {
+        return false;
+    }
+    bodies.SetLinearVelocity(nativeId, toJoltVector(velocity));
+    return true;
+}
+
+bool System::addForce(BodyId id, const QVector3D& force) {
+    Q_ASSERT(thread() == QThread::currentThread());
+    if (id == invalidBodyId || !isFinite(force)) {
+        return false;
+    }
+    const JPH::BodyID nativeId(id);
+    auto& bodies = physicsSystem_.GetBodyInterface();
+    if (!bodies.IsAdded(nativeId) || bodies.GetMotionType(nativeId) != JPH::EMotionType::Dynamic) {
+        return false;
+    }
+    bodies.AddForce(nativeId, toJoltVector(force));
+    return true;
+}
+
+bool System::addImpulse(BodyId id, const QVector3D& impulse) {
+    Q_ASSERT(thread() == QThread::currentThread());
+    if (id == invalidBodyId || !isFinite(impulse)) {
+        return false;
+    }
+    const JPH::BodyID nativeId(id);
+    auto& bodies = physicsSystem_.GetBodyInterface();
+    if (!bodies.IsAdded(nativeId) || bodies.GetMotionType(nativeId) != JPH::EMotionType::Dynamic) {
+        return false;
+    }
+    bodies.AddImpulse(nativeId, toJoltVector(impulse));
+    return true;
+}
+
+bool System::castRay(const QVector3D& origin, const QVector3D& displacement, RayHit& hit) const {
+    Q_ASSERT(thread() == QThread::currentThread());
+    if (!isFinite(origin) || !isFinite(displacement) || displacement.isNull()) {
+        return false;
+    }
+    JPH::RayCastResult result;
+    const JPH::RRayCast ray(JPH::RVec3(origin.x(), origin.y(), origin.z()), toJoltVector(displacement));
+    if (!physicsSystem_.GetNarrowPhaseQuery().CastRay(ray, result) || result.mBodyID.IsInvalid()) {
+        return false;
+    }
+    hit = RayHit{
+        result.mBodyID.GetIndexAndSequenceNumber(),
+        origin + result.mFraction * displacement,
+        result.mFraction,
+    };
+    return true;
+}
+
+void System::update(std::chrono::steady_clock::duration deltaTime, int collisionSteps) {
+    Q_ASSERT(thread() == QThread::currentThread());
+    if (deltaTime < std::chrono::steady_clock::duration::zero() || collisionSteps < 1) {
         throw std::invalid_argument("Invalid physics update interval or step count");
     }
-    const auto error = backend_->physicsSystem.Update(std::chrono::duration<float>(deltaTime).count(), collisionSteps,
-                                                      &backend_->tempAllocator, &backend_->jobSystem);
+    const auto error = physicsSystem_.Update(std::chrono::duration<float>(deltaTime).count(), collisionSteps,
+                                             &tempAllocator_, &jobSystem_);
     if (error != JPH::EPhysicsUpdateError::None) {
         throw std::runtime_error("Physics update failed with error flags " + std::to_string(static_cast<unsigned>(error)));
     }
-    syncSceneTransforms();
-}
-
-void System::syncSceneTransforms() {
-    struct TransformUpdate {
-        QPointer<World::Entity> entity;
-        QPointer<World::RigidBody> body;
-        JPH::BodyID id;
-        QVector3D translation;
-        QQuaternion rotation;
-    };
-
-    // Transform notifications can change scene membership or disable Physics.
-    std::vector<TransformUpdate> updates;
-    const auto& bodies = backend_->physicsSystem.GetBodyInterface();
-    for (auto* entity: scene_.entities()) {
-        const auto* transform = entity->transform();
-        for (auto* component: entity->components()) {
-            auto* body = qobject_cast<World::RigidBody*>(component);
-            if (!body) {
-                continue;
+    const auto events = contactListener_.take();
+    const QPointer<System> guard(this);
+    for (const auto& event: events) {
+        if (!event.first.IsInvalid() && !event.second.IsInvalid()) {
+            const BodyId first = event.first.GetIndexAndSequenceNumber();
+            const BodyId second = event.second.GetIndexAndSequenceNumber();
+            if (event.added) {
+                emit contactStarted(first, second);
+            } else {
+                emit contactEnded(first, second);
             }
-            const auto binding = body->property(bodyBindingKey).value<BodyBinding>();
-            if (binding.system != this || binding.generation != generation_
-                || bodies.GetMotionType(binding.id) != JPH::EMotionType::Dynamic) {
-                continue;
-            }
-            JPH::RVec3 position;
-            JPH::Quat orientation;
-            bodies.GetPositionAndRotation(binding.id, position, orientation);
-            const QVector3D translation(static_cast<float>(position.GetX()), static_cast<float>(position.GetY()),
-                                        static_cast<float>(position.GetZ()));
-            const QQuaternion rotation(orientation.GetW(), orientation.GetX(), orientation.GetY(), orientation.GetZ());
-            if (transform->translation() != translation || transform->rotation() != rotation) {
-                updates.push_back({entity, body, binding.id, translation, rotation});
-            }
-            break;
-        }
-    }
-
-    const auto isStillBound = [this, generation = generation_](const TransformUpdate& update) {
-        if (!backend_ || generation_ != generation || !update.entity || !update.body) {
-            return false;
-        }
-        const auto binding = update.body->property(bodyBindingKey).value<BodyBinding>();
-        return binding.system == this && binding.generation == generation && binding.id == update.id;
-    };
-    for (const auto& update: updates) {
-        if (!isStillBound(update)) {
-            continue;
-        }
-        auto* transform = update.entity->transform();
-        if (transform->translation() != update.translation) {
-            transform->setTranslation(update.translation);
-            if (!isStillBound(update)) {
-                continue;
+            if (!guard) {
+                return;
             }
         }
-        transform->setRotation(update.rotation);
     }
 }
 

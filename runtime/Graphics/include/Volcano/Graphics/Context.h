@@ -3,11 +3,13 @@
 #ifndef VOLCANO_GRAPHICS_CONTEXT_H
 #define VOLCANO_GRAPHICS_CONTEXT_H
 
-#include <mutex>
+#include <stdexcept>
+#include <type_traits>
 
-#include <QList>
-#include <QFuture>
 #include <QObject>
+#include <QOpenGLExtraFunctions>
+#include <QThread>
+#include <QOpenGLVersionFunctionsFactory>
 
 #include <Volcano/Graphics/Common.h>
 #include <Volcano/Graphics/Buffer.h>
@@ -22,33 +24,27 @@ public:
     virtual ~Context() = default;
 
 public:
-    template <typename T>
-    QFuture<T> asyncLoad(std::function<T ()> fn) {
-        QPromise<T> promise;
-        QFuture<T> future = promise.future();
-        std::unique_lock<std::mutex> lg(async_load_task_mutex_);
-        async_load_tasks_.emplace([fn = std::move(fn), promise = std::move(promise)] {
-            promise.start();
-            try {
-                fn(promise);
-            } catch (std::exception& ex) {
-                promise.setException(ex);
-            }
-            promise.finish();
-        });
-    }
-
+    virtual QOpenGLContext& glContext();
     virtual Buffer* allocStaticVertexBuffer(GLsizei size) = 0;
     virtual Buffer* allocStaticIndexBuffer(GLsizei size) = 0;
 
-protected:
-    void runAsyncLoadTasks() {
-        std::unique_lock<std::mutex> lg(async_load_task_mutex_);
+public:
+    template <typename T = QOpenGLExtraFunctions>
+    T& gl() {
+        auto& context = glContext();
+        Q_ASSERT(context.thread() == QThread::currentThread());
+        if constexpr (std::is_same_v<T, QOpenGLExtraFunctions>) {
+            return *context.extraFunctions();
+        } else if constexpr (std::is_same_v<T, QOpenGLFunctions>) {
+            return *context.functions();
+        } else {
+            auto* functions = QOpenGLVersionFunctionsFactory::get<T>(&context);
+            if (!functions || !functions->initializeOpenGLFunctions()) {
+                throw std::runtime_error("OpenGL functions are unavailable for the current context");
+            }
+            return *functions;
+        }
     }
-
-private:
-    std::mutex async_load_task_mutex_;
-    QList<std::function<void ()>> async_load_tasks_;
 };
 
 VOLCANO_GRAPHICS_END

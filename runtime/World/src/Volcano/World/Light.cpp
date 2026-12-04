@@ -6,7 +6,7 @@ VOLCANO_WORLD_BEGIN
 
 Light::Light(QObject* parent)
     : Transformable(parent)
-    , color_(1.0f, 1.0f, 1.0f)
+    , color_(Qt::white)
     , strength_(0.5f) {
 }
 

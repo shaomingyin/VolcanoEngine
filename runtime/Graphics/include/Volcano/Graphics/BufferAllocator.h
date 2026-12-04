@@ -17,19 +17,19 @@ VOLCANO_GRAPHICS_BEGIN
 
 class BufferAllocator {
 public:
-    BufferAllocator(QOpenGLBuffer::Type type, QOpenGLBuffer::UsagePattern usage, GLsizei block_size = 64 * 1024 * 1024);
+    BufferAllocator(QOpenGLBuffer::Type type, QOpenGLBuffer::UsagePattern usage, GLsizei block_size = 64 * 1024 * 1024) noexcept;
     virtual ~BufferAllocator();
 
 public:
-    QOpenGLBuffer::Type type() const {
+    QOpenGLBuffer::Type type() const noexcept {
         return type_;
     }
 
-    QOpenGLBuffer::UsagePattern usage() const {
+    QOpenGLBuffer::UsagePattern usage() const noexcept {
         return usage_;
     }
 
-    GLsizei blockSize() const {
+    GLsizei blockSize() const noexcept {
         return block_size_;
     }
 
@@ -51,6 +51,7 @@ private:
         buddy2* allocator_;
     };
 
+private:
     QOpenGLBuffer::Type type_;
     QOpenGLBuffer::UsagePattern usage_;
     GLsizei block_size_;

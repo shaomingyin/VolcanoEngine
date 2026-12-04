@@ -23,9 +23,9 @@ public:
 public:
     Sdk& operator=(const Sdk&) = default;
     Sdk& operator=(Sdk&&) = default;
-    Utils::Id id() const;
-    const QDir& path() const;
-    const QVersionNumber& version() const;
+    Utils::Id id() const noexcept;
+    const QDir& path() const noexcept;
+    const QVersionNumber& version() const noexcept;
     bool isFitKit(const ProjectExplorer::Kit& kit) const;
 
 private:

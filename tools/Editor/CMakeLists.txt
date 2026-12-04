@@ -65,6 +65,7 @@ add_qtc_plugin(Editor
     DEPENDS
         World
         Graphics
+        Support
     SOURCES
         ${VOLCANO_EDITOR_SOURCES}
 )

@@ -7,7 +7,11 @@
 VOLCANO_WORLD_BEGIN
 
 Camera::Camera(QObject* parent)
-    : Transformable(parent) {
+    : Transformable(parent)
+    , fov_(45.0f)
+    , aspect_ratio_(1.0f)
+    , near_plane_(0.1f)
+    , far_plane_(1000.0f) {
     updateProjection();
 }
 

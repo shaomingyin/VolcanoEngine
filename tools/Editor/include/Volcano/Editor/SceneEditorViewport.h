@@ -32,7 +32,7 @@ private:
     void releaseRenderer();
 
     std::unique_ptr<Graphics::Renderer> renderer_;
-    World::Scene* scene_ = nullptr;
+    World::Scene* scene_;
     QPointer<World::Camera> camera_;
 };
 

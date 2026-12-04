@@ -7,7 +7,8 @@
 VOLCANO_WORLD_BEGIN
 
 SphereCollisionShape::SphereCollisionShape(QObject* parent)
-    : CollisionShape(parent) {
+    : CollisionShape(parent)
+    , radius_(0.5f) {
 }
 
 float SphereCollisionShape::radius() const noexcept {

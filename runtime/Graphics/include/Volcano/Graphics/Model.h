@@ -28,9 +28,9 @@ public:
     Model(Context& context, QObject* parent = nullptr);
 
 public:
-    void enable() override;
-    void disable() override;
-    void setDetailLevel(float level) override;
+    void enable() noexcept override;
+    void disable() noexcept override;
+    void setDetailLevel(float level) noexcept override;
     void setSceneState(const QUrl& source, const QMatrix4x4& worldMatrix);
     const QUrl& source() const noexcept;
     const QMatrix4x4& worldMatrix() const noexcept;

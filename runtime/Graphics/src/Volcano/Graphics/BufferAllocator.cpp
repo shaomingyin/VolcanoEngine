@@ -33,7 +33,7 @@ void BufferAllocator::Block::dump() const {
     buddy2_dump(allocator_);
 }
 
-BufferAllocator::BufferAllocator(QOpenGLBuffer::Type type, QOpenGLBuffer::UsagePattern usage, GLsizei block_size)
+BufferAllocator::BufferAllocator(QOpenGLBuffer::Type type, QOpenGLBuffer::UsagePattern usage, GLsizei block_size) noexcept
     : type_(type)
     , usage_(usage)
     , block_size_(block_size) {

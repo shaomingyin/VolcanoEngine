@@ -1,295 +1,124 @@
 #include <chrono>
-#include <memory>
+#include <vector>
 
 #include <QCoreApplication>
-#include <QQmlComponent>
-#include <QQmlEngine>
-#include <QVariant>
+#include <QVector3D>
 
 #include <gtest/gtest.h>
 
 #include <Volcano/Physics/System.h>
-#include <Volcano/World/BoxCollisionShape.h>
-#include <Volcano/World/RigidBody.h>
-#include <Volcano/World/Scene.h>
-#include <Volcano/World/SphereCollisionShape.h>
 
-VOLCANO_PHYSICS_BEGIN
+using Volcano::Physics::System;
 
-using World::BoxCollisionShape;
-using World::CollisionShape;
-using World::RigidBody;
-using World::SphereCollisionShape;
-
-namespace {
-constexpr char binding[] = "volcano.physics.bodyBinding";
-}
-
-TEST(PhysicsSystem, CreatesBodiesFromComponentsMountedInQmlEntities) {
+TEST(PhysicsSystem, SimulatesGravityAndBodyMotion) {
     int argc = 1;
     char name[] = "PhysicsTests";
-    char* argv[] = { name, nullptr };
-    QCoreApplication application(argc, argv);
-    World::Scene::registerQmlTypes();
-    EXPECT_EQ(System::staticMetaObject.indexOfProperty("enabled"), -1);
-    EXPECT_EQ(System::staticMetaObject.indexOfProperty("gravity"), -1);
-    EXPECT_EQ(System::staticMetaObject.indexOfMethod("enable()"), -1);
-    EXPECT_EQ(System::staticMetaObject.indexOfMethod("disable()"), -1);
-    QQmlEngine engine;
+    char* argv[] = {name, nullptr};
+    QCoreApplication app(argc, argv);
 
-    const char* const shapes[] = {
-        "BoxCollisionShape { convexRadius: 0.1 }",
-        "CapsuleCollisionShape { radius: 0.35; cylinderHeight: 1.2 }",
-        "SphereCollisionShape { radius: 0.75 }",
-    };
+    System physics;
+    physics.setGravity(QVector3D(0.0f, -9.81f, 0.0f));
 
-    for (const auto* shape: shapes) {
-        SCOPED_TRACE(shape);
-        QQmlComponent component(&engine);
-        component.setData(QByteArray(
-            "import Volcano.World 1.0\n"
-            "Scene { Entity { Model {}\n"
-            "RigidBody { motionType: RigidBody.Kinematic; friction: 0.4; shape: ") +
-            shape + " } } }", QUrl());
-        ASSERT_TRUE(component.isReady()) << component.errorString().toStdString();
-        const QVector3D gravity(0.0f, -5.0f, 0.0f);
-        const std::unique_ptr<QObject> object(component.createWithInitialProperties(
-            {{QStringLiteral("gravity"), QVariant::fromValue(gravity)}}));
-        auto* scene = qobject_cast<World::Scene*>(object.get());
-        ASSERT_NE(scene, nullptr) << component.errorString().toStdString();
-        EXPECT_EQ(scene->gravity(), gravity);
-        ASSERT_EQ(scene->entityCount(), 1);
-        auto* entity = scene->entityAt(0);
-        ASSERT_EQ(entity->components().size(), 2);
-        auto* body = qobject_cast<RigidBody*>(entity->components().last());
-        ASSERT_NE(body, nullptr);
-        EXPECT_EQ(body->motionType(), RigidBody::MotionType::Kinematic);
-        EXPECT_FLOAT_EQ(body->friction(), 0.4f);
+    System::BodyDesc groundDesc;
+    groundDesc.shape.type = System::ShapeType::Box;
+    groundDesc.shape.halfExtents = QVector3D(10.0f, 0.5f, 10.0f);
+    groundDesc.position = QVector3D(0.0f, -0.5f, 0.0f);
+    groundDesc.motionType = System::MotionType::Static;
+    groundDesc.objectLayer = 0;
+    const auto groundId = physics.createBody(groundDesc);
+    ASSERT_NE(groundId, System::invalidBodyId);
 
-        const QVector3D position(1.0f, 2.0f, 3.0f);
-        const QQuaternion rotation(0.0f, 0.0f, 0.0f, 1.0f);
-        entity->transform()->setTranslation(position);
-        entity->transform()->setRotation(rotation);
-        auto physics = std::make_unique<System>(*scene);
-        EXPECT_FALSE(physics->isEnabled());
-        physics->enable();
-        EXPECT_TRUE(body->property(binding).isValid());
-        const auto kinematicPosition = position + QVector3D(0.0f, 1.0f, 0.0f);
-        entity->transform()->setTranslation(kinematicPosition);
-        physics->update(std::chrono::milliseconds(16));
-        EXPECT_EQ(entity->transform()->translation(), kinematicPosition);
-        entity->removeLastComponent();
-        EXPECT_FALSE(body->property(binding).isValid());
-        entity->appendComponent(body);
-        EXPECT_TRUE(body->property(binding).isValid());
+    System::BodyDesc sphereDesc;
+    sphereDesc.shape.type = System::ShapeType::Sphere;
+    sphereDesc.shape.radius = 0.5f;
+    sphereDesc.position = QVector3D(0.0f, 3.0f, 0.0f);
+    sphereDesc.motionType = System::MotionType::Dynamic;
+    sphereDesc.objectLayer = 1;
+    const auto sphereId = physics.createBody(sphereDesc);
+    ASSERT_NE(sphereId, System::invalidBodyId);
 
-        auto temporaryBody = std::make_unique<RigidBody>();
-        temporaryBody->setShape(body->shape());
-        entity->appendComponent(temporaryBody.get());
-        EXPECT_TRUE(temporaryBody->property(binding).isValid());
-        temporaryBody.reset();
-        EXPECT_EQ(entity->componentCount(), 2);
-        auto temporaryEntity = std::make_unique<World::Entity>();
-        scene->appendEntity(temporaryEntity.get());
-        temporaryEntity.reset();
-        EXPECT_EQ(scene->entityCount(), 1);
-
-        physics->disable();
-        EXPECT_FALSE(body->property(binding).isValid());
-        physics->enable();
-        EXPECT_TRUE(body->property(binding).isValid());
-        physics.reset();
-        EXPECT_FALSE(body->property(binding).isValid());
-    }
-}
-
-TEST(PhysicsSystem, BodiesKeepTheirShapeAfterShapeChangesAndDestruction) {
-    World::Scene scene;
-    World::Entity groundEntity;
-    World::Entity originalEntity;
-    World::Entity updatedEntity;
-    scene.appendEntity(&groundEntity);
-    scene.appendEntity(&originalEntity);
-    scene.appendEntity(&updatedEntity);
-    System physics(scene);
-    physics.enable();
-    auto ground = std::make_unique<RigidBody>();
-    RigidBody original;
-    RigidBody updated;
-
-    {
-        BoxCollisionShape groundShape;
-        groundShape.setSize(QVector3D(8.0f, 1.0f, 8.0f));
-        ground->setShape(&groundShape);
-        ground->setMotionType(RigidBody::MotionType::Static);
-        ground->setObjectLayer(0);
-        groundEntity.transform()->setTranslation(QVector3D(0.0f, -0.5f, 0.0f));
-        groundEntity.appendComponent(ground.get());
-
-        SphereCollisionShape sphere;
-        original.setShape(&sphere);
-        updated.setShape(&sphere);
-        originalEntity.transform()->setTranslation(QVector3D(-2.0f, 2.0f, 0.0f));
-        originalEntity.appendComponent(&original);
-
-        sphere.setRadius(0.75f);
-        updatedEntity.transform()->setTranslation(QVector3D(2.0f, 2.0f, 0.0f));
-        updatedEntity.appendComponent(&updated);
-    }
-
-    for (int frame = 0; frame < 120; ++frame) {
+    for (int i = 0; i < 15; ++i) {
         physics.update(std::chrono::milliseconds(16));
     }
-    EXPECT_NEAR(originalEntity.transform()->translation().y(), 0.5f, 0.05f);
-    EXPECT_NEAR(updatedEntity.transform()->translation().y(), 0.75f, 0.05f);
-    ground.reset();
-    // Use a fresh falling body to check that destruction removed the ground.
-    SphereCollisionShape sphere;
-    originalEntity.removeLastComponent();
-    originalEntity.transform()->setTranslation(QVector3D(-2.0f, 2.0f, 0.0f));
-    original.setShape(&sphere);
-    originalEntity.appendComponent(&original);
-    for (int frame = 0; frame < 60; ++frame) {
+
+    QVector3D pos;
+    QQuaternion rot;
+    ASSERT_TRUE(physics.bodyTransform(sphereId, pos, rot));
+    EXPECT_LT(pos.y(), 3.0f);
+
+    physics.destroyBody(sphereId);
+    EXPECT_FALSE(physics.bodyTransform(sphereId, pos, rot));
+    physics.destroyBody(groundId);
+}
+
+TEST(PhysicsSystem, AppliesVelocityForceImpulseAndRaycast) {
+    int argc = 1;
+    char name[] = "PhysicsTests";
+    char* argv[] = {name, nullptr};
+    QCoreApplication app(argc, argv);
+
+    System physics;
+    physics.setGravity(QVector3D());
+
+    System::BodyDesc desc;
+    desc.shape.type = System::ShapeType::Sphere;
+    desc.shape.radius = 0.5f;
+    desc.motionType = System::MotionType::Dynamic;
+    desc.objectLayer = 1;
+    const auto id = physics.createBody(desc);
+    ASSERT_NE(id, System::invalidBodyId);
+
+    EXPECT_TRUE(physics.setLinearVelocity(id, QVector3D(2.0f, 0.0f, 0.0f)));
+    EXPECT_TRUE(physics.addForce(id, QVector3D(0.0f, 5.0f, 0.0f)));
+    EXPECT_TRUE(physics.addImpulse(id, QVector3D(0.0f, 0.0f, 1.0f)));
+
+    System::RayHit hit;
+    ASSERT_TRUE(physics.castRay(QVector3D(0.0f, 0.0f, 3.0f), QVector3D(0.0f, 0.0f, -6.0f), hit));
+    EXPECT_EQ(hit.body, id);
+    EXPECT_GT(hit.fraction, 0.0f);
+    EXPECT_LT(hit.fraction, 1.0f);
+
+    physics.update(std::chrono::milliseconds(50));
+    QVector3D pos;
+    QQuaternion rot;
+    ASSERT_TRUE(physics.bodyTransform(id, pos, rot));
+    EXPECT_GT(pos.x(), 0.0f);
+}
+
+TEST(PhysicsSystem, EmitsContactSignals) {
+    int argc = 1;
+    char name[] = "PhysicsTests";
+    char* argv[] = {name, nullptr};
+    QCoreApplication app(argc, argv);
+
+    System physics;
+    physics.setGravity(QVector3D(0.0f, -20.0f, 0.0f));
+
+    std::vector<std::pair<System::BodyId, System::BodyId>> started;
+    QObject::connect(&physics, &System::contactStarted, &physics,
+                     [&](System::BodyId first, System::BodyId second) { started.emplace_back(first, second); });
+
+    System::BodyDesc floorDesc;
+    floorDesc.shape.type = System::ShapeType::Box;
+    floorDesc.shape.halfExtents = QVector3D(5.0f, 0.5f, 5.0f);
+    floorDesc.position = QVector3D(0.0f, -0.5f, 0.0f);
+    floorDesc.motionType = System::MotionType::Static;
+    floorDesc.objectLayer = 0;
+    const auto floorId = physics.createBody(floorDesc);
+
+    System::BodyDesc ballDesc;
+    ballDesc.shape.type = System::ShapeType::Sphere;
+    ballDesc.shape.radius = 0.5f;
+    ballDesc.position = QVector3D(0.0f, 0.6f, 0.0f);
+    ballDesc.motionType = System::MotionType::Dynamic;
+    ballDesc.objectLayer = 1;
+    const auto ballId = physics.createBody(ballDesc);
+
+    for (int i = 0; i < 30 && started.empty(); ++i) {
         physics.update(std::chrono::milliseconds(16));
     }
-    EXPECT_LT(originalEntity.transform()->translation().y(), 0.0f);
+
+    ASSERT_FALSE(started.empty());
+    EXPECT_TRUE((started.front().first == floorId && started.front().second == ballId)
+                || (started.front().first == ballId && started.front().second == floorId));
 }
-
-TEST(PhysicsSystem, UsesSceneGravityAtStartupAndWhenItChanges) {
-    World::Scene scene;
-    EXPECT_EQ(scene.gravity(), QVector3D(0.0f, -9.81f, 0.0f));
-    scene.setGravity(QVector3D());
-    World::Entity entity;
-    const QQuaternion rotation(0.0f, 0.0f, 0.0f, 1.0f);
-    entity.transform()->setRotation(rotation);
-    const QVector3D scale(2.0f, 3.0f, 4.0f);
-    entity.transform()->setScale(scale);
-    SphereCollisionShape shape;
-    RigidBody body;
-    body.setShape(&shape);
-    entity.appendComponent(&body);
-    scene.appendEntity(&entity);
-    System physics(scene);
-    physics.enable();
-
-    entity.transform()->setRotation(QQuaternion());
-    physics.update(std::chrono::milliseconds(100));
-    EXPECT_EQ(entity.transform()->translation(), QVector3D());
-    EXPECT_EQ(entity.transform()->rotation(), rotation);
-    EXPECT_EQ(entity.transform()->scale(), scale);
-
-    scene.setGravity(QVector3D(0.0f, -10.0f, 0.0f));
-    physics.update(std::chrono::milliseconds(100));
-    EXPECT_LT(entity.transform()->translation().y(), 0.0f);
-}
-
-TEST(PhysicsSystem, SkipsInvalidSceneBodies) {
-    BoxCollisionShape box;
-    box.setConvexRadius(0.5f);
-    EXPECT_FALSE(box.isValid());
-    EXPECT_FLOAT_EQ(box.convexRadius(), 0.5f);
-    World::Scene scene;
-    World::Entity entity;
-    scene.appendEntity(&entity);
-    System physics(scene);
-    RigidBody body;
-    entity.appendComponent(&body);
-    EXPECT_FALSE(body.property(binding).isValid());
-    physics.enable();
-    EXPECT_FALSE(body.property(binding).isValid());
-    entity.removeLastComponent();
-    body.setShape(&box);
-    entity.appendComponent(&body);
-    EXPECT_FALSE(body.property(binding).isValid());
-
-    entity.removeLastComponent();
-    box.setConvexRadius(0.05f);
-    body.setObjectLayer(2);
-    entity.appendComponent(&body);
-    EXPECT_FALSE(body.property(binding).isValid());
-
-    entity.removeLastComponent();
-    body.setObjectLayer(1);
-    entity.appendComponent(&body);
-    EXPECT_TRUE(body.property(binding).isValid());
-}
-
-TEST(PhysicsSystem, RejectsUnsupportedSceneShape) {
-    class UnsupportedShape final: public CollisionShape {
-    public:
-        bool isValid() const noexcept override {
-            return true;
-        }
-    };
-
-    World::Scene scene;
-    World::Entity entity;
-    scene.appendEntity(&entity);
-    System physics(scene);
-    physics.enable();
-    UnsupportedShape shape;
-    RigidBody body;
-    body.setShape(&shape);
-    entity.appendComponent(&body);
-    EXPECT_FALSE(body.property(binding).isValid());
-}
-
-TEST(PhysicsSystem, UpdatesTransformsOnlyInItsBoundScene) {
-    World::Scene scene;
-    World::Scene otherScene;
-    World::Entity entity;
-    scene.appendEntity(&entity);
-    System physics(scene);
-    System otherPhysics(otherScene);
-    physics.enable();
-    otherPhysics.enable();
-    SphereCollisionShape sphere;
-    RigidBody body;
-    body.setShape(&sphere);
-    entity.appendComponent(&body);
-    const auto step = std::chrono::milliseconds(16);
-    otherPhysics.update(step);
-    EXPECT_EQ(entity.transform()->translation(), QVector3D());
-    physics.update(step);
-    const auto position = entity.transform()->translation();
-    EXPECT_LT(position.y(), 0.0f);
-    physics.disable();
-    physics.update(step);
-    EXPECT_EQ(entity.transform()->translation(), position);
-    physics.enable();
-    scene.removeLastEntity();
-    EXPECT_FALSE(body.property(binding).isValid());
-    otherScene.appendEntity(&entity);
-    physics.update(step);
-    EXPECT_EQ(entity.transform()->translation(), position);
-    otherPhysics.update(step);
-    EXPECT_LT(entity.transform()->translation().y(), position.y());
-}
-
-TEST(PhysicsSystem, SkipsWritebackForEntitiesRemovedByTransformNotifications) {
-    World::Scene scene;
-    World::Entity first;
-    World::Entity second;
-    SphereCollisionShape sphere;
-    RigidBody firstBody;
-    RigidBody secondBody;
-    firstBody.setShape(&sphere);
-    secondBody.setShape(&sphere);
-    first.appendComponent(&firstBody);
-    second.appendComponent(&secondBody);
-    const QVector3D secondPosition(3.0f, 0.0f, 0.0f);
-    second.transform()->setTranslation(secondPosition);
-    scene.appendEntity(&first);
-    scene.appendEntity(&second);
-    System physics(scene);
-    physics.enable();
-
-    QObject::connect(first.transform(), &World::Transform::translationChanged, &scene, [&scene] {
-        scene.removeLastEntity();
-    });
-    physics.update(std::chrono::milliseconds(16));
-    EXPECT_EQ(scene.entityCount(), 1);
-    EXPECT_EQ(second.transform()->translation(), secondPosition);
-}
-
-VOLCANO_PHYSICS_END

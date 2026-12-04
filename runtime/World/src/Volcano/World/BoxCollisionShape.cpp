@@ -7,7 +7,9 @@
 VOLCANO_WORLD_BEGIN
 
 BoxCollisionShape::BoxCollisionShape(QObject* parent)
-    : CollisionShape(parent) {
+    : CollisionShape(parent)
+    , size_(1.0f, 1.0f, 1.0f)
+    , convexRadius_(0.05f) {
 }
 
 QVector3D BoxCollisionShape::size() const noexcept {

@@ -13,11 +13,11 @@ SceneEditor::SceneEditor(Context& context)
     setWidget(&viewport_);
 }
 
-Core::IDocument* SceneEditor::document() const {
+Core::IDocument* SceneEditor::document() const noexcept {
     return document_.get();
 }
 
-QWidget* SceneEditor::toolBar() {
+QWidget* SceneEditor::toolBar() noexcept {
     return &toolbar_;
 }
 

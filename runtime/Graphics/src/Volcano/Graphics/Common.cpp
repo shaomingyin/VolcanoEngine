@@ -8,7 +8,7 @@ VOLCANO_GRAPHICS_BEGIN
 
 thread_local OpenGLFunctions gl;
 
-OpenGLFunctions::OpenGLFunctions()
+OpenGLFunctions::OpenGLFunctions() noexcept
     : context_(nullptr)
     , functions_(nullptr) {
 }

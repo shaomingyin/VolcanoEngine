@@ -1,20 +1,28 @@
 //
 //
-#include <memory>
-
+#include <QDir>
 #include <QGuiApplication>
+#include <QUrl>
 
-#include <Volcano/Launcher/MainWindow.h>
+#include <Volcano/Launcher/Window.h>
+#include <Volcano/World/Scene.h>
 
 int main(int argc, char* argv[]) {
-    QCoreApplication::setOrganizationName("VolcanoEngine");
-    QCoreApplication::setApplicationName("VolcanoLauncher");
-    QCoreApplication::setApplicationVersion(Volcano::version.toString());
+    QGuiApplication application(argc, argv);
+    application.setOrganizationName("VolcanoEngine");
+    application.setApplicationName("VolcanoLauncher");
+    application.setApplicationVersion(Volcano::version.toString());
+    Volcano::World::Scene::registerQmlTypes();
+    if (application.arguments().size() != 2) {
+        qWarning("Usage: VolcanoLauncher <scene.qml>");
+        return 1;
+    }
 
-    QGuiApplication app(argc, argv);
-
-    auto main_window = std::make_unique<Volcano::Launcher::MainWindow>();
-    main_window->show();
-
-    return app.exec();
+    const QUrl source = QUrl::fromUserInput(application.arguments().at(1), QDir::currentPath(), QUrl::AssumeLocalFile);
+    Volcano::Launcher::Window window(source);
+    window.show();
+    window.start();
+    const int result = application.exec();
+    window.stop();
+    return window.exitCode() != 0 ? window.exitCode() : result;
 }

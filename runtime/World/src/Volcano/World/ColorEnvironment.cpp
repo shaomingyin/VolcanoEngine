@@ -3,7 +3,8 @@
 VOLCANO_WORLD_BEGIN
 
 ColorEnvironment::ColorEnvironment(QObject* parent)
-    : Environment(parent) {
+    : Environment(parent)
+    , color_(Qt::black) {
 }
 
 const QColor& ColorEnvironment::color() const noexcept {

@@ -24,8 +24,8 @@ public:
     Utils::Result<> open(const Utils::FilePath& filepath, const Utils::FilePath& real_fileath) override;
     QByteArray contents() const override;
     Utils::Result<> setContents(const QByteArray &contents) override;
-    bool isModified() const override;
-    bool isSaveAsAllowed() const override;
+    bool isModified() const noexcept override;
+    bool isSaveAsAllowed() const noexcept override;
 
 protected:
     //Utils::Result<> saveImpl(const Utils::FilePath& filepath, bool auto_save) override;

@@ -46,11 +46,11 @@ public:
     virtual ~Pipeline();
 
 public:
-    void reset();
+    void reset() noexcept;
     void apply();
     void render(const View& view);
 
-    bool isEnabled(BoolAttribute i) const {
+    bool isEnabled(BoolAttribute i) const noexcept {
         return bool_attributes_[static_cast<int>(i)];
     }
 
@@ -62,43 +62,43 @@ public:
         bool_attributes_.reset(static_cast<int>(i));
     }
 
-    const QVector3D& attr(Vector3Attribute i) const {
+    const QVector3D& attr(Vector3Attribute i) const noexcept {
         return vector3_attributes_[static_cast<int>(i)];
     }
 
-    QVector3D& attr(Vector3Attribute i) {
+    QVector3D& attr(Vector3Attribute i) noexcept {
         return vector3_attributes_[static_cast<int>(i)];
     }
 
-    const QVector4D& attr(Vector4Attribute i) const {
+    const QVector4D& attr(Vector4Attribute i) const noexcept {
         return vector4_attributes_[static_cast<int>(i)];
     }
 
-    QVector4D& attr(Vector4Attribute i) {
+    QVector4D& attr(Vector4Attribute i) noexcept {
         return vector4_attributes_[static_cast<int>(i)];
     }
 
-    const QMatrix4x4& attr(Matrix4x4Attribute i) const {
+    const QMatrix4x4& attr(Matrix4x4Attribute i) const noexcept {
         return matrix4x4_attributes_[static_cast<int>(i)];
     }
 
-    QMatrix4x4& attr(Matrix4x4Attribute i) {
+    QMatrix4x4& attr(Matrix4x4Attribute i) noexcept {
         return matrix4x4_attributes_[static_cast<int>(i)];
     }
 
-    const QColor& attr(ColorAttribute i) const {
+    const QColor& attr(ColorAttribute i) const noexcept {
         return color_attributes_[static_cast<int>(i)];
     }
 
-    QColor& attr(ColorAttribute i) {
+    QColor& attr(ColorAttribute i) noexcept {
         return color_attributes_[static_cast<int>(i)];
     }
 
-    const QOpenGLShaderProgram& program() const {
+    const QOpenGLShaderProgram& program() const noexcept {
         return program_;
     }
 
-    QOpenGLShaderProgram& program() {
+    QOpenGLShaderProgram& program() noexcept {
         return program_;
     }
 

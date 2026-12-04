@@ -18,7 +18,7 @@ class World;
 class Entity: public QObject {
     Q_OBJECT
     Q_PROPERTY(bool enabled READ isEnabled WRITE setEnabled NOTIFY enabledChanged)
-    Q_PROPERTY(Transform* transform READ transform)
+    Q_PROPERTY(Transform* transform READ qmlTransform)
     Q_PROPERTY(QQmlListProperty<QObject> components READ qmlComponents)
     Q_CLASSINFO("DefaultProperty", "components")
 
@@ -27,14 +27,15 @@ public:
     ~Entity() override;
 
 public:
-    Transform* transform() noexcept;
     bool isEnabled() const noexcept;
     void setEnabled(bool v) noexcept;
+    Transform& transform() noexcept;
+    const Transform& transform() const noexcept;
     const QObjectList& components() const noexcept;
     void appendComponent(QObject* p);
     QObject* componentAt(qsizetype i);
     void clearComponents();
-    qsizetype componentCount();
+    qsizetype componentCount() noexcept;
     void removeLastComponent();
     void replaceComponent(qsizetype i, QObject* p);
     QQmlListProperty<QObject> qmlComponents();
@@ -45,9 +46,10 @@ signals:
     void componentRemoved(QObject* p);
 
 private:
+    Transform* qmlTransform() noexcept;
     void handleComponentDestroyed(QObject* component);
 
-    bool enabled_ = true;
+    bool enabled_;
     Transform transform_;
     QObjectList components_;
 };
