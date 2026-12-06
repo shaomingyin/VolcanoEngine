@@ -1,4 +1,4 @@
-#include <Volcano/Support/ScenePhysics.h>
+#include <Volcano/Simulation/ScenePhysics.h>
 
 #include <stdexcept>
 #include <utility>
@@ -12,7 +12,7 @@
 #include <Volcano/World/CapsuleCollisionShape.h>
 #include <Volcano/World/SphereCollisionShape.h>
 
-VOLCANO_SUPPORT_BEGIN
+VOLCANO_SIMULATION_BEGIN
 
 namespace {
 
@@ -285,4 +285,4 @@ World::RigidBody* ScenePhysics::findBody(Physics::System::BodyId id) const {
     return found != bodyLookup_.end() ? found->second.data() : nullptr;
 }
 
-VOLCANO_SUPPORT_END
+VOLCANO_SIMULATION_END

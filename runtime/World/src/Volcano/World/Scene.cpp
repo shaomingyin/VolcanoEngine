@@ -1,52 +1,20 @@
 //
 //
-#include <QtQml/qqml.h>
-
-#include <Volcano/World/BoxCollisionShape.h>
-#include <Volcano/World/Camera.h>
-#include <Volcano/World/CapsuleCollisionShape.h>
-#include <Volcano/World/ColorEnvironment.h>
-#include <Volcano/World/DirectionalLight.h>
-#include <Volcano/World/Model.h>
-#include <Volcano/World/PointLight.h>
-#include <Volcano/World/RigidBody.h>
 #include <Volcano/World/Scene.h>
-#include <Volcano/World/SkyboxEnvironment.h>
-#include <Volcano/World/SphereCollisionShape.h>
-#include <Volcano/World/SpotLight.h>
 
 VOLCANO_WORLD_BEGIN
 
 Scene::Scene(QObject* parent)
     : QObject(parent)
-    , gravity_(0.0f, -9.81f, 0.0f) {
+    , gravity_(0.0f, -9.81f, 0.0f)
+    , camera_()
+    , environment_()
+    , entities_() {
 }
 
 Scene::~Scene() {
     emit aboutToBeDestroyed();
     clearEntities();
-}
-
-void Scene::registerQmlTypes() {
-    qmlRegisterType<Scene>("Volcano.World", 1, 0, "Scene");
-    qmlRegisterType<Entity>("Volcano.World", 1, 0, "Entity");
-    qmlRegisterType<Model>("Volcano.World", 1, 0, "Model");
-    qmlRegisterType<Camera>("Volcano.World", 1, 0, "Camera");
-    qmlRegisterUncreatableType<Environment>("Volcano.World", 1, 0, "Environment",
-                                            QStringLiteral("Use a concrete environment type."));
-    qmlRegisterType<ColorEnvironment>("Volcano.World", 1, 0, "ColorEnvironment");
-    qmlRegisterType<SkyboxEnvironment>("Volcano.World", 1, 0, "SkyboxEnvironment");
-    qmlRegisterUncreatableType<Light>("Volcano.World", 1, 0, "Light",
-                                     QStringLiteral("Use a concrete light type."));
-    qmlRegisterType<DirectionalLight>("Volcano.World", 1, 0, "DirectionalLight");
-    qmlRegisterType<PointLight>("Volcano.World", 1, 0, "PointLight");
-    qmlRegisterType<SpotLight>("Volcano.World", 1, 0, "SpotLight");
-    qmlRegisterType<RigidBody>("Volcano.World", 1, 0, "RigidBody");
-    qmlRegisterUncreatableType<CollisionShape>("Volcano.World", 1, 0, "CollisionShape",
-                                               QStringLiteral("Use a concrete collision shape."));
-    qmlRegisterType<BoxCollisionShape>("Volcano.World", 1, 0, "BoxCollisionShape");
-    qmlRegisterType<CapsuleCollisionShape>("Volcano.World", 1, 0, "CapsuleCollisionShape");
-    qmlRegisterType<SphereCollisionShape>("Volcano.World", 1, 0, "SphereCollisionShape");
 }
 
 const QVector3D& Scene::gravity() const noexcept {
@@ -58,6 +26,24 @@ void Scene::setGravity(const QVector3D& gravity) {
         gravity_ = gravity;
         emit gravityChanged(gravity_);
     }
+}
+
+Camera* Scene::camera() const noexcept {
+    return camera_;
+}
+
+void Scene::setCamera(Camera* camera) {
+    if (camera_ == camera) {
+        return;
+    }
+    if (camera_) {
+        disconnect(camera_, &QObject::destroyed, this, nullptr);
+    }
+    camera_ = camera;
+    if (camera_) {
+        connect(camera_, &QObject::destroyed, this, [this] { emit cameraChanged(nullptr); });
+    }
+    emit cameraChanged(camera_);
 }
 
 Environment* Scene::environment() const noexcept {

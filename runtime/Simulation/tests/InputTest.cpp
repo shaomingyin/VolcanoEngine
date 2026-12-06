@@ -1,10 +1,10 @@
 #include <gtest/gtest.h>
 
-#include <Volcano/Support/Input.h>
+#include <Volcano/Simulation/Input.h>
 
-using Volcano::Support::Input;
+using Volcano::Simulation::Input;
 
-TEST(SupportInput, TracksKeysButtonsAndFocusLoss) {
+TEST(SimulationInput, TracksKeysButtonsAndFocusLoss) {
     Input input;
     using Event = Input::Event;
     int released = 0;

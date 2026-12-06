@@ -15,12 +15,12 @@
 
 ## 模块与渲染
 
-- `World` 负责单个场景、实体、组件和资源引用；场景由 QML 创建，加载和使用流程由 Launcher 等宿主负责。资源读取由 `Asset` 提供，GPU 资源及绘制由 `Graphics` 负责，`Physics` 负责纯物理模拟，三者互不直接依赖，由 `Support`（提供 `Input`、`SceneView`、`ScenePhysics`）负责为 Launcher、Editor 等宿主提供公共集成与协调。
+- `World` 负责单个场景、实体、组件和资源引用；场景由 QML 创建，加载和使用流程由 Launcher、Server 等宿主负责。资源读取由 `Asset` 提供，GPU 资源及绘制由 `Graphics` 负责，`Physics` 负责纯物理模拟，三者互不直接依赖；`Simulation`（提供 `Input`、`ScenePhysics`、`Gameplay`）负责无头仿真与协调，`Local`（提供 `SceneView`）负责本地端视觉与表现桥接，供 Launcher、Editor 等宿主集成使用。
 - `Renderer` 是渲染入口，负责协调渲染流程，通过 `render(View)` 直接接收渲染数据，不直接持有 `World::Scene`。具体渲染阶段由职责明确的组件实现，共享对象和资源由 `Context` 与 `Renderer` 管理。
 - `View` 提供一帧所需的渲染数据，Pass 的绘制方法通过 `View` 获取这些数据。
 - 前向和延迟渲染使用各自的 pass，共享 PBR 材质和光照计算。延迟路径主要处理不透明和遮罩材质，透明混合使用前向路径。
-- 场景没有环境时跳过环境绘制。天空盒资源由 `Support::buildView` 读取 `World::SkyboxEnvironment::source` 并写入 `View`。
-- 宿主在场景/逻辑线程调用 `Support::buildView()` 提取 `View` 帧数据，不要求 OpenGL 上下文为 current。`Renderer::render()`、渲染和 GPU 资源析构必须使用所属的 OpenGL 上下文和线程。
+- 场景没有环境时跳过环境绘制。天空盒资源由 `Local::buildView` 读取 `World::SkyboxEnvironment::source` 并写入 `View`。
+- 宿主在场景/逻辑线程调用 `Local::buildView()` 提取 `View` 帧数据，不要求 OpenGL 上下文为 current。`Renderer::render()`、渲染和 GPU 资源析构必须使用所属的 OpenGL 上下文和线程。
 - Pass 使用 Renderer 的值成员，通过构造和析构管理资源。构造 Renderer 时其 OpenGL 上下文须为 current。
 
 ## 构建与验证

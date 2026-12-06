@@ -1,6 +1,6 @@
 # Launcher
 
-Run `VolcanoLauncher path/to/scene.qml`. The QML root must be a `Volcano.World` `Scene`, with a `Camera` component on an entity. Launcher uses the first camera in scene order.
+Run `VolcanoLauncher path/to/scene.qml`. The QML root must be a `Volcano.World` `Scene`. Set `Scene.camera` in QML to select the primary camera, or place a `Camera` component on an entity to use the first camera in scene order.
 
 Launcher’s `main()` creates a `QGuiApplication` and `Window` (`QOpenGLWindow`). `Window` owns the `Gameplay` controller, `Graphics::Renderer` and latest `Graphics::View` snapshot; the main thread runs `QGuiApplication::exec()`, renders the latest available snapshot in `paintGL()`, and schedules subsequent frames via `frameSwapped`. The window requests vertical synchronization with a swap interval of one; actual synchronization depends on the platform and graphics driver. Frame intervals above 250 ms are limited to 250 ms. Without a camera, no frame is submitted.
 

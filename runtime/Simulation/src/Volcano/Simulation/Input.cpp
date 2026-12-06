@@ -1,11 +1,11 @@
-#include <Volcano/Support/Input.h>
+#include <Volcano/Simulation/Input.h>
 
 #include <algorithm>
 #include <utility>
 
 #include <QPointer>
 
-VOLCANO_SUPPORT_BEGIN
+VOLCANO_SIMULATION_BEGIN
 
 Input::Event::Event(Type type, int code, const QPointF& position, const QPointF& delta,
                     int modifiers, bool autoRepeat) noexcept
@@ -157,4 +157,4 @@ void Input::handle(const Event& event) {
     dispatchBindings(event);
 }
 
-VOLCANO_SUPPORT_END
+VOLCANO_SIMULATION_END

@@ -1,5 +1,5 @@
-#ifndef VOLCANO_SUPPORT_SCENEPHYSICS_H
-#define VOLCANO_SUPPORT_SCENEPHYSICS_H
+#ifndef VOLCANO_SIMULATION_SCENEPHYSICS_H
+#define VOLCANO_SIMULATION_SCENEPHYSICS_H
 
 #include <unordered_map>
 #include <vector>
@@ -11,12 +11,12 @@
 #include <QVector3D>
 
 #include <Volcano/Physics/System.h>
-#include <Volcano/Support/Common.h>
+#include <Volcano/Simulation/Common.h>
 #include <Volcano/World/Entity.h>
 #include <Volcano/World/RigidBody.h>
 #include <Volcano/World/Scene.h>
 
-VOLCANO_SUPPORT_BEGIN
+VOLCANO_SIMULATION_BEGIN
 
 class ScenePhysics: public QObject {
     Q_OBJECT
@@ -71,6 +71,6 @@ private:
     std::vector<ContactPair> pendingContacts_;
 };
 
-VOLCANO_SUPPORT_END
+VOLCANO_SIMULATION_END
 
-#endif // VOLCANO_SUPPORT_SCENEPHYSICS_H
+#endif // VOLCANO_SIMULATION_SCENEPHYSICS_H

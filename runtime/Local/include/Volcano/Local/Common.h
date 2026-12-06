@@ -1,0 +1,9 @@
+#ifndef VOLCANO_LOCAL_COMMON_H
+#define VOLCANO_LOCAL_COMMON_H
+
+#include <Volcano/Common.h>
+
+#define VOLCANO_LOCAL_BEGIN VOLCANO_BEGIN namespace Local {
+#define VOLCANO_LOCAL_END } VOLCANO_END
+
+#endif // VOLCANO_LOCAL_COMMON_H

@@ -8,26 +8,28 @@
 
 #include <gtest/gtest.h>
 
-#include <Volcano/Support/ScenePhysics.h>
+#include <Volcano/Simulation/Gameplay.h>
+#include <Volcano/Simulation/ScenePhysics.h>
 #include <Volcano/World/BoxCollisionShape.h>
 #include <Volcano/World/Entity.h>
 #include <Volcano/World/RigidBody.h>
 #include <Volcano/World/Scene.h>
 #include <Volcano/World/SphereCollisionShape.h>
 
-using Volcano::Support::ScenePhysics;
+using Volcano::Simulation::Gameplay;
+using Volcano::Simulation::ScenePhysics;
 using Volcano::World::BoxCollisionShape;
 using Volcano::World::Entity;
 using Volcano::World::RigidBody;
 using Volcano::World::Scene;
 using Volcano::World::SphereCollisionShape;
 
-TEST(SupportScenePhysics, SyncsSceneRigidBodiesAndExposesQmlApi) {
+TEST(SimulationScenePhysics, SyncsSceneRigidBodiesAndExposesQmlApi) {
     int argc = 1;
     char name[] = "SupportTests";
     char* argv[] = {name, nullptr};
     QCoreApplication app(argc, argv);
-    Scene::registerQmlTypes();
+    Gameplay::registerQmlTypes();
 
     QQmlEngine engine;
     QQmlComponent component(&engine);

@@ -1,4 +1,4 @@
-#include <Volcano/Support/SceneView.h>
+#include <Volcano/Local/SceneView.h>
 
 #include <cmath>
 
@@ -14,7 +14,7 @@
 #include <Volcano/World/SkyboxEnvironment.h>
 #include <Volcano/World/SpotLight.h>
 
-VOLCANO_SUPPORT_BEGIN
+VOLCANO_LOCAL_BEGIN
 
 namespace {
 
@@ -71,4 +71,4 @@ Graphics::View buildView(const World::Scene& scene, const World::Camera& camera,
     return frame;
 }
 
-VOLCANO_SUPPORT_END
+VOLCANO_LOCAL_END

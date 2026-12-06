@@ -13,15 +13,18 @@
 #include <QQuickItem>
 #include <QTemporaryDir>
 #include <QVariant>
+#include <QtQml/qqml.h>
 
 #include <gtest/gtest.h>
 #include <ktx.h>
 
 #include <Volcano/Graphics/Renderer.h>
-#include <Volcano/Support/SceneView.h>
+#include <Volcano/Local/SceneView.h>
+#include <Volcano/Simulation/Gameplay.h>
 #include <Volcano/World/Camera.h>
 #include <Volcano/World/ColorEnvironment.h>
 #include <Volcano/World/DirectionalLight.h>
+#include <Volcano/World/Entity.h>
 #include <Volcano/World/PointLight.h>
 #include <Volcano/World/SpotLight.h>
 #include <Volcano/World/Light.h>
@@ -39,7 +42,7 @@ TEST(GraphicsRenderer, BindsQmlModelsAndClearsAttachmentsOnRemoval) {
         qputenv("QT_QPA_PLATFORM", "offscreen");
     }
     QGuiApplication application(argc, argv);
-    World::Scene::registerQmlTypes();
+    Simulation::Gameplay::registerQmlTypes();
     qmlRegisterType<QQuickItem>("Volcano.GraphicsTests", 1, 0, "Item");
     World::Scene unconfiguredScene;
     EXPECT_EQ(unconfiguredScene.environment(), nullptr);
@@ -163,20 +166,20 @@ TEST(GraphicsRenderer, BindsQmlModelsAndClearsAttachmentsOnRemoval) {
     entity->transform().setTranslation(QVector3D(1, 2, 3));
     std::array<GLint, 4> renderedViewport{};
     ASSERT_TRUE(context.makeCurrent(&surface));
-    renderer->render(Volcano::Support::buildView(*scene, *camera, QRect(0, 0, 10, 10)));
-    renderer->render(Volcano::Support::buildView(*scene, *camera, QRect(3, 5, 64, 48)));
+    renderer->render(Volcano::Local::buildView(*scene, *camera, QRect(0, 0, 10, 10)));
+    renderer->render(Volcano::Local::buildView(*scene, *camera, QRect(3, 5, 64, 48)));
     context.functions()->glGetIntegerv(GL_VIEWPORT, renderedViewport.data());
     EXPECT_EQ(renderedViewport, (std::array<GLint, 4>{3, 5, 64, 48}));
-    const auto extracted = Volcano::Support::buildView(*scene, *camera, QRect(3, 5, 64, 48));
+    const auto extracted = Volcano::Local::buildView(*scene, *camera, QRect(3, 5, 64, 48));
     ASSERT_EQ(extracted.models.size(), 1u);
     EXPECT_EQ(extracted.models.front().source, QUrl("file:///replacement.model"));
     EXPECT_NO_THROW(renderer->render(extracted));
     context.doneCurrent();
 
     scene->removeLastEntity();
-    EXPECT_TRUE(Volcano::Support::buildView(*scene, *camera, QRect(3, 5, 64, 48)).models.empty());
+    EXPECT_TRUE(Volcano::Local::buildView(*scene, *camera, QRect(3, 5, 64, 48)).models.empty());
     scene->appendEntity(entity);
-    EXPECT_EQ(Volcano::Support::buildView(*scene, *camera, QRect(3, 5, 64, 48)).models.size(), 1u);
+    EXPECT_EQ(Volcano::Local::buildView(*scene, *camera, QRect(3, 5, 64, 48)).models.size(), 1u);
     ASSERT_TRUE(context.makeCurrent(&surface));
     renderer.reset();
     context.doneCurrent();
@@ -240,7 +243,7 @@ TEST(GraphicsRenderer, DrawsKtx2CubemapsAndSkipsMissingEnvironments) {
     const auto draw = [&] {
         gl.glClearColor(0, 0, 1, 1);
         gl.glClear(GL_COLOR_BUFFER_BIT);
-        renderer.render(Volcano::Support::buildView(scene, camera, QRect(0, 0, 16, 16)));
+        renderer.render(Volcano::Local::buildView(scene, camera, QRect(0, 0, 16, 16)));
         Pixel pixel{};
         gl.glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel.data());
         EXPECT_TRUE(gl.glIsEnabled(GL_DEPTH_TEST));
@@ -354,7 +357,7 @@ TEST(GraphicsRenderer, ShadesOpaqueAndTransparentModelResourcesInBothModes) {
     const auto draw = [&](Renderer::ShadingMode mode) {
         gl.glClearColor(0, 0, 0, 1);
         gl.glClear(GL_COLOR_BUFFER_BIT);
-        renderer.render(Volcano::Support::buildView(scene, camera, QRect(0, 0, 32, 32)), mode);
+        renderer.render(Volcano::Local::buildView(scene, camera, QRect(0, 0, 32, 32)), mode);
         Pixel pixel{};
         gl.glReadPixels(16, 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel.data());
         EXPECT_EQ(gl.glGetError(), GL_NO_ERROR);

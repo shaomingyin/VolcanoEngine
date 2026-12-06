@@ -16,7 +16,8 @@
 
 #include <Volcano/Graphics/View.h>
 #include <Volcano/Launcher/Window.h>
-#include <Volcano/Support/SceneView.h>
+#include <Volcano/Local/SceneView.h>
+#include <Volcano/Simulation/Gameplay.h>
 #include <Volcano/World/ColorEnvironment.h>
 #include <Volcano/World/Entity.h>
 #include <Volcano/World/Model.h>
@@ -126,7 +127,7 @@ TEST(LauncherWindow, LoadsSceneAndPresentsFrames) {
     QSurfaceFormat::setDefaultFormat(format);
     {
         QGuiApplication application(argc, argv);
-        Volcano::World::Scene::registerQmlTypes();
+        Volcano::Simulation::Gameplay::registerQmlTypes();
         qmlRegisterType<RedEnvironment>("LauncherTest", 1, 0, "RedEnvironment");
         qmlRegisterType<SceneDriver>("LauncherTest", 1, 0, "SceneDriver");
         Window window(QUrl::fromLocalFile(file.fileName()));
@@ -174,10 +175,7 @@ TEST(LauncherWindow, LoadsSceneAndPresentsFrames) {
             window.close();
         });
         window.show();
-        window.start();
         EXPECT_EQ(application.exec(), 0);
-        window.stop();
-        EXPECT_EQ(window.exitCode(), 0);
         EXPECT_TRUE(captured);
         EXPECT_GT(frames, 0);
         EXPECT_GT(guiEventsDuringGameplay, 0);
@@ -198,23 +196,25 @@ TEST(LauncherWindow, ReportsInvalidScene) {
     char* argv[] = {name.data(), nullptr};
     int argc = 1;
     QGuiApplication application(argc, argv);
-    Volcano::World::Scene::registerQmlTypes();
+    Volcano::Simulation::Gameplay::registerQmlTypes();
     Window window(QUrl::fromLocalFile(QStringLiteral("/nonexistent/volcano-scene.qml")));
+    bool failed = false;
+    QObject::connect(&window, &Window::failed, &application, [&](const QString&) {
+        failed = true;
+    });
     window.show();
-    window.start();
     application.exec();
-    window.stop();
-    EXPECT_EQ(window.exitCode(), 1);
+    EXPECT_TRUE(failed);
 }
 
 TEST(LauncherWindow, ExchangesIndependentViewValues) {
     Volcano::World::Scene scene;
     Volcano::World::Entity entity(&scene);
     Volcano::World::Camera camera(&entity);
-    const auto first = Volcano::Support::buildView(scene, camera, QRect(0, 0, 64, 64));
+    const auto first = Volcano::Local::buildView(scene, camera, QRect(0, 0, 64, 64));
     auto copy = first;
     copy.viewport().setWidth(123);
-    const auto second = Volcano::Support::buildView(scene, camera, QRect(0, 0, 64, 64));
+    const auto second = Volcano::Local::buildView(scene, camera, QRect(0, 0, 64, 64));
     EXPECT_EQ(copy.viewport().width(), 123);
     EXPECT_EQ(first.viewport().width(), 64);
     EXPECT_EQ(second.viewport().width(), 64);

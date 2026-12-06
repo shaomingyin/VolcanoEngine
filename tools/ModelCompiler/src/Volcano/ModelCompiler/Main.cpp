@@ -138,7 +138,8 @@ static bool compile(const aiScene* scene, const aiMesh* node, QIODevice* output)
 
 static int run(int argc, char* argv[]) {
     QCoreApplication app(argc, argv);
-    app.setApplicationName("VolcanoModelCompiler");
+    app.setOrganizationName("VolcanoEngine");
+    app.setApplicationName("ModelCompiler");
     app.setApplicationVersion(VOLCANO_VERSION_STR);
 
     QCommandLineParser cmdline;

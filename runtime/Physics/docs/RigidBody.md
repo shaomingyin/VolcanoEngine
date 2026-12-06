@@ -1,6 +1,6 @@
 # 在 QML 中设置刚体形状
 
-应用启动时，在加载 QML 前调用一次 `Volcano::World::Scene::registerQmlTypes()`。
+应用启动时，在加载 QML 前调用一次 `Volcano::Simulation::Gameplay::registerQmlTypes()` 将 `Volcano.World` 类型注册到 QML。
 
 ```qml
 import Volcano.World 1.0

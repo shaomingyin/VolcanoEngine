@@ -1,7 +1,7 @@
 //
 //
 #include <Volcano/Editor/SceneEditorViewport.h>
-#include <Volcano/Support/SceneView.h>
+#include <Volcano/Local/SceneView.h>
 #include <Volcano/World/Camera.h>
 
 VOLCANO_EDITOR_BEGIN
@@ -64,7 +64,7 @@ void SceneEditorViewport::paintGL() {
     }
 
     const auto scale = devicePixelRatioF();
-    renderer_->render(Support::buildView(*scene_, *camera_, QRect(0, 0, qRound(width() * scale), qRound(height() * scale))));
+    renderer_->render(Local::buildView(*scene_, *camera_, QRect(0, 0, qRound(width() * scale), qRound(height() * scale))));
 }
 
 VOLCANO_EDITOR_END

@@ -123,7 +123,7 @@ EnvironmentPass::EnvironmentPass(Context& context, QObject* parent)
     auto& glContext = context.glContext();
     const QByteArray vertexVersion = glContext.isOpenGLES() ? "#version 300 es\n" : "#version 150\n";
     const QByteArray fragmentVersion = glContext.isOpenGLES() ?
-        "#version 300 es\nprecision highp float;\n" : vertexVersion;
+        QByteArrayLiteral("#version 300 es\nprecision highp float;\n") : vertexVersion;
     ready_ = program_.addShaderFromSourceCode(QOpenGLShader::Vertex, vertexVersion + environmentVertexShader)
         && program_.addShaderFromSourceCode(QOpenGLShader::Fragment, fragmentVersion + environmentFragmentShader)
         && program_.link() && vao_.create();

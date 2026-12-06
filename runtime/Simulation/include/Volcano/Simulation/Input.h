@@ -1,5 +1,5 @@
-#ifndef VOLCANO_SUPPORT_INPUT_H
-#define VOLCANO_SUPPORT_INPUT_H
+#ifndef VOLCANO_SIMULATION_INPUT_H
+#define VOLCANO_SIMULATION_INPUT_H
 
 #include <cstddef>
 #include <cstdint>
@@ -10,9 +10,9 @@
 #include <QPointF>
 #include <QSet>
 
-#include <Volcano/Support/Common.h>
+#include <Volcano/Simulation/Common.h>
 
-VOLCANO_SUPPORT_BEGIN
+VOLCANO_SIMULATION_BEGIN
 
 class Input: public QObject {
     Q_OBJECT
@@ -91,6 +91,6 @@ private:
     std::vector<Binding> bindings_;
 };
 
-VOLCANO_SUPPORT_END
+VOLCANO_SIMULATION_END
 
-#endif // VOLCANO_SUPPORT_INPUT_H
+#endif // VOLCANO_SIMULATION_INPUT_H
